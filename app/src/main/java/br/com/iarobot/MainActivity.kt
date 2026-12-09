@@ -37,7 +37,14 @@ class MainActivity : ComponentActivity() {
     private val handler=Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("robot",MODE_PRIVATE) }
     private val localMemory by lazy { LocalMemory(this) }
-    private val companion=CompanionState(SystemClock.uptimeMillis())
+    private val companion by lazy {
+        CompanionState(
+            SystemClock.uptimeMillis(),
+            prefs.getInt("dailyMood", 65),
+            prefs.getInt("dailyAnnoyances", 0),
+            prefs.getLong("dailyMoodUpdatedAt", System.currentTimeMillis())
+        )
+    }
     private val sensorManager by lazy { getSystemService(SENSOR_SERVICE) as SensorManager }
     private val modelFile by lazy { File(filesDir,"model.gguf") }
     private var brain: LocalBrain?=null
@@ -46,6 +53,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var response: TextView
     private lateinit var emotionLabel: TextView
     private lateinit var emotionBar: ProgressBar
+    private lateinit var dailyMoodLabel: TextView
+    private lateinit var dailyMoodBar: ProgressBar
     private lateinit var controls: LinearLayout
     private var busy=false
     private var ready=false
@@ -96,6 +105,7 @@ class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech?=null
     private var ttsReady=false
     private var lastMetrics="Nenhum teste executado."
+    private var lastMoodSaveAt=0L
     private val pickModel=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if(uri==null || busy) return@registerForActivityResult
         busy=true; ready=false; face.expression=Expression.THINKING; status.text="Importando modelo..."
@@ -145,11 +155,26 @@ class MainActivity : ComponentActivity() {
                 else -> Color.rgb(85,190,220)
             }
             emotionBar.progressTintList=ColorStateList.valueOf(emotionColor)
+            val wallNow=System.currentTimeMillis()
+            val dailyMood=companion.dailyView(wallNow)
+            dailyMoodLabel.text="Humor do dia · ${dailyMood.label} · ${dailyMood.score}%"
+            dailyMoodBar.progress=dailyMood.score
+            val dailyColor=when {
+                dailyMood.score<20 -> Color.rgb(255,75,86)
+                dailyMood.score<40 -> Color.rgb(255,155,75)
+                dailyMood.score<60 -> Color.rgb(100,185,220)
+                dailyMood.score<80 -> Color.rgb(90,220,150)
+                else -> Color.rgb(180,245,100)
+            }
+            dailyMoodBar.progressTintList=ColorStateList.valueOf(dailyColor)
+            if(wallNow-lastMoodSaveAt>=60_000L) persistDailyMood(wallNow)
             if(sleeping) face.expression=Expression.SLEEP
             else if(mood.feeling==Feeling.ANGRY) face.expression=Expression.ANGRY
             else if(mood.feeling==Feeling.HAPPY) face.expression=Expression.HAPPY
             else if(mood.feeling==Feeling.STRESSED) face.expression=Expression.SAD
             else if(mood.feeling==Feeling.SURPRISED) face.expression=Expression.SURPRISED
+            else if(!busy && !listening && !speaking && dailyMood.score<20) face.expression=Expression.ANGRY
+            else if(!busy && !listening && !speaking && dailyMood.score>=80) face.expression=Expression.HAPPY
             else if(!busy && !listening && !speaking) {
                 val seen=cameraEnabled && now-lastFace<1800
                 if(now-lastTouch>2000) face.expression=Behavior.idle((now-lastTouch)/1000,seen)
@@ -174,7 +199,10 @@ class MainActivity : ComponentActivity() {
         response=TextView(this).apply { textSize=16f; setTextColor(Color.WHITE); maxLines=3; gravity=Gravity.CENTER }
         emotionLabel=TextView(this).apply { textSize=11f; setTextColor(Color.rgb(145,190,205)) }
         emotionBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max=100; progressTintList=android.content.res.ColorStateList.valueOf(Color.rgb(80,220,160)); progress=0 }
-        top.addView(status); top.addView(emotionLabel); top.addView(emotionBar,LinearLayout.LayoutParams(-1,dp(6))); top.addView(response)
+        dailyMoodLabel=TextView(this).apply { textSize=11f; setTextColor(Color.rgb(145,190,205)); text="Humor do dia" }
+        dailyMoodBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max=100; progressTintList=ColorStateList.valueOf(Color.rgb(90,220,150)); progress=65 }
+        top.addView(status); top.addView(emotionLabel); top.addView(emotionBar,LinearLayout.LayoutParams(-1,dp(6)))
+        top.addView(dailyMoodLabel); top.addView(dailyMoodBar,LinearLayout.LayoutParams(-1,dp(6))); top.addView(response)
         root.addView(top,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
         controls=LinearLayout(this).apply { gravity=Gravity.CENTER; orientation=LinearLayout.HORIZONTAL; setPadding(dp(6),0,dp(6),dp(8)) }
         button("Falar"){
@@ -199,12 +227,12 @@ class MainActivity : ComponentActivity() {
                 else {
                     val eye=face.eyeAt(event.x,event.y)
                     if(eye!=null) {
-                        face.pokeEye(eye); companion.pokeEye(lastTouch); face.expression=Expression.ANGRY
+                        face.pokeEye(eye); companion.pokeEye(lastTouch); persistDailyMood(); face.expression=Expression.ANGRY
                         response.text="Ai! Esse olho é meu!"
                         status.text="Olho cutucado · bravo por 10 segundos"
                         speak(response.text.toString())
                     } else {
-                        companion.affection(lastTouch); face.expression=Expression.HAPPY
+                        companion.affection(lastTouch); persistDailyMood(); face.expression=Expression.HAPPY
                         response.text="Aí sim, carinho aprovado."
                         speak(response.text.toString())
                     }
@@ -253,16 +281,20 @@ class MainActivity : ComponentActivity() {
     private fun ask(question:String) {
         val q=question.trim()
         if(q.isEmpty() || busy) return
-        if(companion.ignores(SystemClock.uptimeMillis())) { status.text="Ainda tô bravo · volto já"; return }
+        if(companion.ignores(SystemClock.uptimeMillis())) {
+            if(Behavior.isInsult(q)) { companion.insult(SystemClock.uptimeMillis()); persistDailyMood() }
+            status.text="Ainda tô bravo · volto já"; return
+        }
         if(Behavior.isInsult(q)) {
             companion.insult(SystemClock.uptimeMillis()); face.expression=Expression.ANGRY
+            persistDailyMood()
             response.text="Isso foi rude. Vou ficar bravo por uns 10 segundos."
             status.text="Bravo · respiro e já volto"
             speak(response.text.toString()); return
         }
         if(!ready) { status.text="Importe um modelo GGUF primeiro."; return }
         val b=brain ?: return
-        companion.conversation(SystemClock.uptimeMillis())
+        companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
         if(cameraEnabled) { resumeCameraAfterInference=true; stopCamera() }
         recognizer?.cancel(); listening=false; tts?.stop(); speaking=false
         busy=true; cancelled=false; lastTouch=SystemClock.uptimeMillis()
@@ -485,7 +517,7 @@ class MainActivity : ComponentActivity() {
             response.text="Zzz... acenda a luz ou me dê um chacoalhão."
             status.text="Dormindo"
         } else {
-            companion.wake(SystemClock.uptimeMillis())
+            companion.wakeHappy(SystemClock.uptimeMillis()); persistDailyMood()
             face.expression=Expression.SURPRISED
             response.text="Acordei! Qual é a boa?"
             status.text="Acordei · pronto pra bagunça"
@@ -500,6 +532,12 @@ class MainActivity : ComponentActivity() {
         status.text="Acordado pelo sensor"
         if(voiceEnabled) scheduleListen(300)
     }
+    private fun persistDailyMood(now:Long=System.currentTimeMillis()) {
+        val snapshot=companion.snapshot(now)
+        prefs.edit().putInt("dailyMood",snapshot.score).putInt("dailyAnnoyances",snapshot.annoyances)
+            .putLong("dailyMoodUpdatedAt",snapshot.updatedAt).apply()
+        lastMoodSaveAt=now
+    }
     private fun updateMess() {
         if(sleeping || hasMess || System.currentTimeMillis()<nextMessAt) return
         hasMess=true; face.hasMess=true; prefs.edit().putBoolean("hasMess",true).apply()
@@ -510,7 +548,7 @@ class MainActivity : ComponentActivity() {
         hasMess=false; face.hasMess=false
         nextMessAt=System.currentTimeMillis()+300_000L
         prefs.edit().putBoolean("hasMess",false).putLong("nextMessAt",nextMessAt).apply()
-        companion.affection(SystemClock.uptimeMillis())
+        companion.affection(SystemClock.uptimeMillis()); persistDailyMood()
         response.text="Valeu! Agora tô limpinho."
         status.text="Tamagotchi: tudo limpo"
         speak(response.text.toString())
