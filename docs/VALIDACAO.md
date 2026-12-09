@@ -54,3 +54,8 @@
 - Para perguntas que exigem o GGUF, o app deve mostrar que ouviu e guardou o pedido, responder quando o carregamento terminar e continuar reutilizando o modelo já carregado nas mensagens seguintes.
 - Repetir o teste com o Moto desbloqueado e registrar se a fila é drenada após o carregamento. O teste acústico continua pendente até o telefone estar acessível.
 
+## Preview paralelo para migração segura
+- O build `previewSafe` usa o pacote `br.com.iarobot.previewsafe`, permitindo instalar uma cópia de teste ao lado do Preview legado e do app estável sem desinstalar nem apagar os dados existentes.
+- A cópia nova começa com memória e configurações próprias; ela não consegue ler o banco privado do Preview legado. Manter o app antigo instalado preserva o histórico enquanto a cópia nova é testada.
+- Usar esse pacote em aparelhos que ainda tenham o Preview com assinatura antiga. O build `preview` continua reservado a instalações atualizáveis com a assinatura estável atual.
+

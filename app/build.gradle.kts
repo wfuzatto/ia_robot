@@ -43,6 +43,14 @@ android {
             signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
                 else signingConfigs.getByName("debug")
         }
+        create("previewSafe") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".previewsafe"
+            versionNameSuffix = "-preview-safe"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Teste seguro"
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug")
+        }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
