@@ -346,7 +346,7 @@ class MainActivity : ComponentActivity() {
             recognizer=null
             recognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(this).apply {
                 setRecognitionListener(object:RecognitionListener {
-                override fun onReadyForSpeech(p:Bundle?) { status.text=if(directListenOnce) "Fale agora" else "Escutando — chame "+prefs.getString("name","Nilo") }
+                override fun onReadyForSpeech(p:Bundle?) { voiceRetryDelay=500L; status.text=if(directListenOnce) "Fale agora" else "Escutando — chame "+prefs.getString("name","Nilo") }
                     override fun onBeginningOfSpeech() {}
                     override fun onRmsChanged(v:Float) {}
                     override fun onBufferReceived(b:ByteArray?) {}
@@ -365,7 +365,8 @@ class MainActivity : ComponentActivity() {
                         else scheduleListen(when(e) {
                             SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 3000L
                             SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> 1500L
-                            else -> voiceRetryDelay
+                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 300L
+                            else -> 750L
                         })
                     }
                     override fun onResults(b:Bundle?) {
@@ -393,7 +394,7 @@ class MainActivity : ComponentActivity() {
         if(command==null) {
             response.text=""
             status.text="Escutando — chame "+prefs.getString("name","Nilo")
-            listening=false; scheduleListen(1000)
+            listening=false; scheduleListen(300)
         } else if(command.isBlank()) {
             voiceRetryDelay=500L
             listening=false
@@ -413,7 +414,6 @@ class MainActivity : ComponentActivity() {
         if(!voiceEnabled || !resumed || dead) return
         handler.removeCallbacks(listenAgain)
         handler.postDelayed(listenAgain,delay.coerceIn(300L,10000L))
-        voiceRetryDelay=(delay*2).coerceAtMost(10000L)
     }
     private fun initTts() {
         tts=TextToSpeech(this) { result ->
