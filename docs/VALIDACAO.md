@@ -36,13 +36,14 @@
 - Contar nome, cidade, trabalho, preferência ou animal de estimação em frases explícitas; após fechar e abrir o app, pedir ao Nilo para lembrar. Confirmar que o histórico é usado offline e que **Apagar histórico de conversas** remove conversas e fatos aprendidos.
 - Sem importar GGUF, ensinar “quando eu disser banana, responda macaco”; confirmar o reconhecimento verbal de aprendizado e que “banana” produz “macaco” localmente, após reabrir o app e também pela chamada em segundo plano. Confirmar que **Apagar histórico de conversas** remove o bordão.
 
-## Resultado de campo — Preview 0.1.33 (2026-12-09)
-- GitHub Actions run #42 concluiu `:app:testDebugUnitTest`, `:app:assembleRelease` e `:app:assemblePreview` com sucesso.
+## Resultado de campo — Preview 0.1.34 (2026-12-09)
+- GitHub Actions runs #42 (v0.1.33) e #44 (v0.1.34) concluíram `:app:testDebugUnitTest`, `:app:assembleRelease` e `:app:assemblePreview` com sucesso.
+- O APK Preview v0.1.34 foi instalado no Moto G06 e o GGUF de 461 MB foi reimportado de Downloads; o pacote estável `br.com.iarobot` não foi alterado.
 - Moto G06 conectado por ADB; ABI arm64-v8a, RAM total 3.731 MB. Após instalar o Preview e importar novamente o Qwen3-0.6B Q4_K_M, o diagnóstico mostrou o modelo GGUF com 461 MB, Vosk pronto, captura ativa, 1.547 MB de RAM disponíveis, bateria a 32 °C e estado térmico 0.
 - Resposta local de texto para “Diga oi em cinco palavras”: “Oi! 🐱🐾”, 6 tokens, TTFT 6.756 ms, total 7.446 ms e 7,25 tokens/s. Amostra curta; não representa desempenho sustentado.
 - Benchmark interno repetido no aparelho: 16 tokens, TTFT 8.604 ms, total 10.494 ms e 7,94 tokens/s; exibiu uma resposta e voltou à tela do robô. Confirma que o GGUF responde quando acionado por texto, mas não valida o microfone.
 - Memória local: o bordão “quando eu disser banana, responda macaco” continuou respondendo “macaco” após encerrar e reabrir o app. Os dados sintéticos usados nesse teste foram apagados.
-- Captura: o Android registrou `VOICE_RECOGNITION` não silenciado e sem evento de parada desde 10:16:43 durante a observação. Isso valida a sessão aberta, mas não substitui o teste acústico da palavra de chamada.
+- Captura no v0.1.34: após encerrar e reabrir a Activity com GGUF já importado, o diagnóstico mostrou Vosk pronto e `Captura ativa: true`; RAM disponível 1.508 MB, bateria a 31 °C e estado térmico 0. O Android registrou uma sessão `VOICE_RECOGNITION` não silenciada durante o carregamento frio do Qwen, sem evento de parada até a verificação. Isso confirma captura simultânea ao carregamento, mas não substitui o teste acústico da palavra de chamada.
 - **Pendente no Moto:** o usuário relatou que, ao dizer a frase de chamada, o app continuou mostrando que o cérebro estava carregando e não respondeu. Repetir com o modelo já carregado e registrar transcrição/status após a fala; chamadas com a tela apagada; recuperação após erro real do microfone; teste prolongado de bateria e temperatura; movimentos e sono por sensores; ciclo de 24 horas do tamagotchi; TTS no aparelho. Áudio sintético emitido pelo computador não chegou de forma verificável ao microfone do celular.
 - O pacote Preview anterior precisou ser substituído por diferença de assinatura; o GGUF foi reimportado e o pacote estável `br.com.iarobot` permaneceu intacto.
 
