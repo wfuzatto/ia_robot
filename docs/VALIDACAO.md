@@ -28,5 +28,6 @@
 
 - Confirmar na barra **Humor 24h** que carinho e conversa elevam o valor, xingamentos/cutucões reduzem, mais de dez incômodos exibem Bravo e impedem resposta até carinho suficiente ou sono; após dormir e acordar, conferir 80% feliz e zero incômodos.
 - Fechar e reabrir o app durante o período de humor; confirmar que cada interação expira ao completar 24 horas sem o salvamento periódico acelerar a queda.
+- Confirmar que as respostas locais ficam mais animadas com humor alto e mais rabugentas com humor baixo, inclusive na notificação.
 - Contar nome, cidade, trabalho, preferência ou animal de estimação em frases explícitas; após fechar e abrir o app, pedir ao Nilo para lembrar. Confirmar que o histórico é usado offline e que **Apagar histórico de conversas** remove conversas e fatos aprendidos.
 - Sem importar GGUF, ensinar “quando eu disser banana, responda macaco”; confirmar o reconhecimento verbal de aprendizado e que “banana” produz “macaco” localmente, após reabrir o app e também pela chamada em segundo plano. Confirmar que **Apagar histórico de conversas** remove o bordão.

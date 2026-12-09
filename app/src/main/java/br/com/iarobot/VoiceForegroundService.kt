@@ -413,7 +413,8 @@ class VoiceForegroundService : Service() {
                     prefs.getString("name", "Nilo").orEmpty(),
                     prefs.getString("style", "papagaio brincalhão, piadas curtas e bordões de vez em quando").orEmpty(),
                     prefs.getString("memory", "").orEmpty(), history, command,
-                    prefs.getBoolean("thinkingPrefix", true)
+                    prefs.getBoolean("thinkingPrefix", true),
+                    companion.dailyView().personalityHint
                 )
                 LocalBrainRuntime.load(modelFile)
                 val brain = LocalBrainRuntime.brain

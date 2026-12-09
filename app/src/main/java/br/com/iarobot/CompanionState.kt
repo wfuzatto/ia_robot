@@ -13,7 +13,18 @@ enum class Feeling(val label: String, val expression: Expression) {
 }
 
 data class FeelingView(val feeling: Feeling, val intensity: Int, val ignores: Boolean)
-data class DailyMoodView(val score: Int, val annoyances: Int, val label: String)
+data class DailyMoodView(val score: Int, val annoyances: Int, val label: String) {
+    /** A compact personality hint lets persistent mood affect replies without changing the model. */
+    val personalityHint: String
+        get() = when {
+            annoyances > 10 -> "Você está bravo e desconfiado; se responder, seja bem curto e rabugento, sem insultar a pessoa."
+            score < 20 -> "Você está muito emburrado; responda de modo seco e curto, sem insultar a pessoa."
+            score < 40 -> "Você está meio rabugento; faça uma reclamação brincalhona e responda curto, sem insultar a pessoa."
+            score >= 80 -> "Você está feliz e carinhoso; seja animado, brincalhão e use uma expressão divertida de vez em quando."
+            score >= 60 -> "Você está de bom humor; seja brincalhão e caloroso, sem exagerar."
+            else -> "Você está tranquilo; mantenha seu jeito de papagaio brincalhão."
+        }
+}
 data class DailyMoodSnapshot(
     val score: Int,
     val annoyances: Int,

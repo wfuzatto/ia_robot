@@ -12,6 +12,15 @@ class BehaviorTest {
         assertFalse(p.contains("<|im_start|>system<|im_end|>"))
         assertTrue(p.endsWith("</think>\n\n"))
     }
+    @Test fun dailyMoodChangesTheRobotVoiceInThePrompt() {
+        val grumpy = Behavior.prompt("Nilo", "papagaio", "", "", "Oi", true,
+            DailyMoodView(15, 0, "Emburrado").personalityHint)
+        val happy = Behavior.prompt("Nilo", "papagaio", "", "", "Oi", true,
+            DailyMoodView(90, 0, "Radiante").personalityHint)
+
+        assertTrue(grumpy.contains("Humor atual: Você está muito emburrado"))
+        assertTrue(happy.contains("Humor atual: Você está feliz e carinhoso"))
+    }
     @Test fun commandRequiresWakeWordAndRemovesIt() {
         assertEquals("conta uma piada",Behavior.commandAfterWakeWord("Ei Nilo, conta uma piada","Nilo"))
         assertEquals("",Behavior.commandAfterWakeWord("Nilo","Nilo"))

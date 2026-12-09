@@ -349,7 +349,7 @@ class MainActivity : ComponentActivity() {
         face.expression=Expression.THINKING; response.text=""; status.text="Pensando localmente..."
         val threads=2
         val history=localMemory.contextFor(q)
-        val prompt=Behavior.prompt(prefs.getString("name","Nilo").orEmpty(),prefs.getString("style","papagaio brincalhão, piadas curtas e bordões de vez em quando").orEmpty(),prefs.getString("memory","").orEmpty(),history,q,prefs.getBoolean("thinkingPrefix",true))
+        val prompt=Behavior.prompt(prefs.getString("name","Nilo").orEmpty(),prefs.getString("style","papagaio brincalhão, piadas curtas e bordões de vez em quando").orEmpty(),prefs.getString("memory","").orEmpty(),history,q,prefs.getBoolean("thinkingPrefix",true),companion.dailyView().personalityHint)
         b.resetCancel()
         worker.execute {
             try {
