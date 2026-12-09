@@ -39,6 +39,18 @@ object MemoryLearning {
         .replace(Regex("\\p{Mn}+"), "")
         .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
         .trim()
+
+    /** Keep the part of a long remembered story that matches the current question. */
+    fun excerptAround(text: String, terms: Set<String>, maxChars: Int = 88): String {
+        if (maxChars <= 0 || text.isEmpty()) return ""
+        if (text.length <= maxChars) return text
+        val matchAt = terms.asSequence().filter { it.isNotBlank() }
+            .map { text.indexOf(it, ignoreCase = true) }.filter { it >= 0 }.minOrNull() ?: 0
+        val contentBudget = (maxChars - 2).coerceAtLeast(1)
+        val start = (matchAt - contentBudget / 3).coerceIn(0, (text.length - contentBudget).coerceAtLeast(0))
+        val end = (start + contentBudget).coerceAtMost(text.length)
+        return (if (start > 0) "…" else "") + text.substring(start, end) + (if (end < text.length) "…" else "")
+    }
 }
 
 /** Keeps a small, searchable conversation journal on this device only. */
@@ -67,7 +79,7 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
         try {
             writableDatabase.execSQL(
                 "INSERT INTO conversations(question, answer, created) VALUES(?, ?, ?)",
-                arrayOf(question.take(480), answer.take(480), System.currentTimeMillis())
+                arrayOf(question.take(2_000), answer.take(600), System.currentTimeMillis())
             )
             MemoryLearning.extract(question).forEach { fact ->
                 val value = if (fact.key == "gostos") {
@@ -87,7 +99,8 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
                     arrayOf(MemoryLearning.normalizePhrase(phrase.trigger), phrase.trigger, phrase.reply, System.currentTimeMillis())
                 )
             }
-            writableDatabase.execSQL("DELETE FROM conversations WHERE _id NOT IN (SELECT _id FROM conversations ORDER BY _id DESC LIMIT 200)")
+            // A longer local journal gives the robot room to remember life stories instead of only a short recent chat.
+            writableDatabase.execSQL("DELETE FROM conversations WHERE _id NOT IN (SELECT _id FROM conversations ORDER BY _id DESC LIMIT 1000)")
             writableDatabase.setTransactionSuccessful()
         } finally { writableDatabase.endTransaction() }
     }
@@ -112,7 +125,7 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
             while (c.moveToNext()) catchphrases += "${c.getString(0)} → ${c.getString(1)}"
         }
         val rows = mutableListOf<Pair<String, String>>()
-        readableDatabase.rawQuery("SELECT question, answer FROM conversations ORDER BY _id DESC LIMIT 40", null).use { c ->
+        readableDatabase.rawQuery("SELECT question, answer FROM conversations ORDER BY _id DESC LIMIT 500", null).use { c ->
             while (c.moveToNext()) rows += c.getString(0) to c.getString(1)
         }
         if (rows.isEmpty() && facts.isEmpty() && catchphrases.isEmpty()) return ""
@@ -129,7 +142,9 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
             .joinToString("; ") { fact -> fact.take(80) }.take(240)
         val rememberedCatchphrases = if (catchphrases.isEmpty()) "" else "Bordões aprendidos: " + catchphrases.joinToString("; ").take(140)
         val remembered = listOf(rememberedFacts, rememberedCatchphrases).filter { it.isNotBlank() }.joinToString("\n")
-        val exchanges = selected.joinToString("\n") { (q, a) -> "Pessoa: ${q.take(88)}\nNilo: ${a.take(88)}" }
+        val exchanges = selected.joinToString("\n") { (q, a) ->
+            "Pessoa: ${MemoryLearning.excerptAround(q, terms)}\nNilo: ${MemoryLearning.excerptAround(a, terms)}"
+        }
         if (remembered.isBlank()) return exchanges.takeLast(maxChars)
         if (exchanges.isBlank()) return remembered.take(maxChars)
         val exchangeBudget = (maxChars - remembered.length - 1).coerceAtLeast(80)

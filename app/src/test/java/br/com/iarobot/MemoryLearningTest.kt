@@ -31,4 +31,13 @@ class MemoryLearningTest {
     @Test fun ignoresAmbiguousCatchphraseInstructions() {
         assertEquals(null, MemoryLearning.extractCatchphrase("Gosto de uma piada sobre banana."))
     }
+
+    @Test fun longLifeStoriesCanBeRecalledAroundTheMatchingDetail() {
+        val story = "Quando eu era criança, passei muitos verões na casa da minha avó em Campinas e aprendi a fazer pão com ela."
+        val excerpt = MemoryLearning.excerptAround(story, setOf("campinas"), maxChars = 48)
+
+        assertTrue(excerpt.contains("Campinas", ignoreCase = true))
+        assertTrue(excerpt.length <= 48)
+        assertEquals(story, MemoryLearning.excerptAround(story, emptySet(), story.length))
+    }
 }

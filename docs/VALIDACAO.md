@@ -59,3 +59,8 @@
 - A cópia nova começa com memória e configurações próprias; ela não consegue ler o banco privado do Preview legado. Manter o app antigo instalado preserva o histórico enquanto a cópia nova é testada.
 - Usar esse pacote em aparelhos que ainda tenham o Preview com assinatura antiga. O build `preview` continua reservado a instalações atualizáveis com a assinatura estável atual.
 
+## Memória de histórias — Preview 0.1.37
+- O diário offline agora guarda até 1.000 conversas, com mensagens de até 2.000 caracteres, e procura detalhes entre as 500 conversas mais recentes.
+- Ao recuperar uma história longa, o trecho incluído no prompt é centrado nas palavras relacionadas à pergunta. Isso mantém o prompt leve sem descartar os detalhes posteriores ao começo da história.
+- Contar uma lembrança com o detalhe importante no fim, fechar/reabrir o app e perguntar sobre esse detalhe. Confirmar resposta baseada na lembrança e remoção total pelo comando de apagar histórico.
+
