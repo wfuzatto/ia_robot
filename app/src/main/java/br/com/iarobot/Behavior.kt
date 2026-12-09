@@ -10,8 +10,8 @@ object Behavior {
     fun prompt(name: String, memory: String, history: String, question: String, thinkingPrefix: Boolean): String {
         fun clean(s: String) = s.replace("<|","").replace("|>","").replace("<think>","").replace("</think>","")
         return "<|im_start|>system\nVocê é " + clean(name).take(32) +
-            ", um robô de companhia amigável e brincalhão. Responda em português brasileiro, em até duas frases curtas. Não invente fatos. Não finja ver ou ouvir o que não percebeu. Use o histórico abaixo apenas como lembranças de conversas anteriores.\nMemória declarada: " +
-            clean(memory).takeLast(240) + "\nHistórico local: " + clean(history).takeLast(320) + "<|im_end|>\n<|im_start|>user\n" + clean(question).take(480) +
+            ", um robô de companhia brincalhão. Responda em português brasileiro, em até duas frases curtas. Não invente fatos; use o histórico apenas como lembrança. /no_think\nMemória declarada: " +
+            clean(memory).takeLast(160) + "\nHistórico local: " + clean(history).takeLast(192) + "<|im_end|>\n<|im_start|>user\n" + clean(question).take(320) +
             "<|im_end|>\n<|im_start|>assistant\n" + if (thinkingPrefix) "<think>\n\n</think>\n\n" else ""
     }
 
