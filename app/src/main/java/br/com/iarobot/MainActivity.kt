@@ -68,9 +68,7 @@ class MainActivity : ComponentActivity() {
     private var detector: FaceDetector?=null
     private var cameraEnabled=false
     private var cameraEpoch=0
-    private var recognizer: SpeechRecognizer?=null
-    private var continuousVoice: ContinuousVoice?=null
-    private var useContinuousVoice=true
+    private var voiceReceiverRegistered=false
     private var listening=false
     private var voiceEnabled=true
     private var directListenOnce=false
@@ -143,6 +141,27 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val microphonePermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) { if(it) listen() else { voiceEnabled=false; status.text="Microfone não autorizado" } }
+    private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private val voiceReceiver=object:android.content.BroadcastReceiver() {
+        override fun onReceive(context:android.content.Context?, received:Intent?) {
+            val intent=received ?: return
+            when(intent.action) {
+                VoiceForegroundService.ACTION_READY -> if(voiceEnabled && resumed && !busy && !sleeping) {
+                    listening=true; face.expression=Expression.LISTENING
+                    status.text=if(directListenOnce) "Fale agora" else "Escutando — chame "+prefs.getString("name","Nilo")
+                }
+                VoiceForegroundService.ACTION_TEXT -> {
+                    val text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
+                    if(voiceEnabled && resumed && !busy && !speaking && !sleeping) processRecognizedSpeech(text)
+                }
+                VoiceForegroundService.ACTION_ERROR -> {
+                    listening=false; face.expression=Expression.NORMAL
+                    status.text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
+                }
+                VoiceForegroundService.ACTION_STOPPED -> { listening=false; voiceEnabled=false; status.text="Escuta pausada" }
+            }
+        }
+    }
     private val cameraPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) { if(it) startCamera() else status.text="Câmera não autorizada" }
     private val ticker=object:Runnable {
         override fun run() {
@@ -214,6 +233,7 @@ class MainActivity : ComponentActivity() {
         button("Falar"){
             voiceEnabled=true
             directListenOnce=true
+            listening=false
             voiceRetryDelay=500L
             if(sleeping) { awakeOverrideUntil=SystemClock.uptimeMillis()+300_000L; setSleeping(false) }
             status.text="Fale agora"
@@ -338,85 +358,19 @@ class MainActivity : ComponentActivity() {
         if(busy) brain?.cancel()
         voiceEnabled=false
         handler.removeCallbacks(listenAgain)
-        stopVoiceCapture(); tts?.stop(); speaking=false
+        VoiceForegroundService.send(this,VoiceForegroundService.ACTION_STOP)
+        listening=false; tts?.stop(); speaking=false
         face.expression=Expression.NORMAL
         status.text=if(busy) "Interrompendo..." else "Escuta pausada"
     }
     private fun listen() {
         if(!voiceEnabled || !resumed || dead || busy || listening || speaking || sleeping || shouldSleepNow(SystemClock.uptimeMillis())) return
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) { microphonePermission.launch(Manifest.permission.RECORD_AUDIO); return }
-        if(useContinuousVoice) {
-            val engine=continuousVoice ?: ContinuousVoice(this,object:ContinuousVoice.Listener {
-                override fun onLoading() = ui {
-                    status.text="Preparando reconhecimento de voz local..."
-                }
-                override fun onReady() = ui {
-                    if(voiceEnabled && resumed && !busy && !sleeping) {
-                        listening=true; face.expression=Expression.LISTENING
-                        status.text=if(directListenOnce) "Fale agora" else "Escutando — chame "+prefs.getString("name","Nilo")
-                    }
-                }
-                override fun onText(text:String) = ui {
-                    if(voiceEnabled && resumed && !busy && !speaking && !sleeping) processRecognizedSpeech(text)
-                }
-                override fun onError(error:String) = ui {
-                    listening=false; face.expression=Expression.NORMAL
-                    status.text="$error · usando reconhecimento Android"
-                    useContinuousVoice=false
-                    scheduleListen(500)
-                }
-            }).also { continuousVoice=it }
-            engine.start()
-            return
+        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        if(Build.VERSION.SDK_INT<31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            status.text="Reconhecimento offline indisponível. Use Texto."; scheduleListen(10000); return
-        }
-        try {
-            recognizer?.destroy()
-            recognizer=null
-            recognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(this).apply {
-                setRecognitionListener(object:RecognitionListener {
-                override fun onReadyForSpeech(p:Bundle?) { voiceRetryDelay=500L; status.text=if(directListenOnce) "Fale agora" else "Escutando — chame "+prefs.getString("name","Nilo") }
-                    override fun onBeginningOfSpeech() {}
-                    override fun onRmsChanged(v:Float) {}
-                    override fun onBufferReceived(b:ByteArray?) {}
-                    override fun onEndOfSpeech() { status.text="Transcrevendo..." }
-                    override fun onError(e:Int) {
-                        listening=false; face.expression=Expression.NORMAL
-                        recognizer?.destroy(); recognizer=null
-                        status.text=when(e) {
-                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Permita o microfone para eu escutar."
-                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Não ouvi fala. Chame "+prefs.getString("name","Nilo")
-                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Reconhecedor ocupado; tentando novamente..."
-                            SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> "Reconhecimento desconectou; tentando novamente..."
-                            else -> "Reconhecimento local falhou ("+e+"); tentando novamente..."
-                        }
-                        if(e==SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) voiceEnabled=false
-                        else scheduleListen(when(e) {
-                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 3000L
-                            SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> 1500L
-                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 300L
-                            else -> 750L
-                        })
-                    }
-                    override fun onResults(b:Bundle?) {
-                        listening=false
-                        processRecognizedSpeech(b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty())
-                    }
-                    override fun onPartialResults(b:Bundle?) = Unit
-                    override fun onEvent(e:Int,b:Bundle?) {}
-                })
-            }
-            listening=true; face.expression=Expression.LISTENING; status.text="Iniciando escuta local..."
-            val voiceIntent=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE,"pt-BR")
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
-            }
-            recognizer?.startListening(voiceIntent)
-        } catch(t:Exception) { listening=false; status.text="Voz offline indisponível: "+t.message; scheduleListen() }
+        status.text="Iniciando escuta local contínua…"
+        VoiceForegroundService.send(this,VoiceForegroundService.ACTION_START)
     }
     private fun processRecognizedSpeech(transcript:String) {
         val direct=directListenOnce
@@ -425,7 +379,7 @@ class MainActivity : ComponentActivity() {
         if(command==null) {
             response.text=""
             status.text="Escutando — chame "+prefs.getString("name","Nilo")
-            if(!useContinuousVoice) { listening=false; scheduleListen(300) }
+            listening=true
         } else if(command.isBlank()) {
             voiceRetryDelay=500L
             pauseVoiceForResponse()
@@ -468,13 +422,7 @@ class MainActivity : ComponentActivity() {
         if(tts?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"reply")!=TextToSpeech.SUCCESS) { speaking=false; scheduleListen(300) }
     }
     private fun pauseVoiceForResponse() {
-        if(useContinuousVoice) continuousVoice?.pause()
-        else { recognizer?.cancel(); recognizer?.destroy(); recognizer=null }
-        listening=false
-    }
-    private fun stopVoiceCapture() {
-        continuousVoice?.stop()
-        recognizer?.cancel(); recognizer?.destroy(); recognizer=null
+        VoiceForegroundService.send(this,VoiceForegroundService.ACTION_PAUSE)
         listening=false
     }
     private fun toggleCamera() {
@@ -552,7 +500,8 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putBoolean("sleeping",value).apply()
         if(value) {
             handler.removeCallbacks(listenAgain)
-            stopVoiceCapture()
+            VoiceForegroundService.send(this,VoiceForegroundService.ACTION_PAUSE)
+            listening=false
             if(speaking) { tts?.stop(); speaking=false }
             if(cameraEnabled) { resumeCameraAfterSleep=true; stopCamera() }
             face.expression=Expression.SLEEP
@@ -628,29 +577,46 @@ class MainActivity : ComponentActivity() {
         val battery=registerReceiver(null,android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val temp=(battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,0) ?: 0)/10.0
         val thermal=if(Build.VERSION.SDK_INT>=29) (getSystemService(POWER_SERVICE) as PowerManager).currentThermalStatus.toString() else "n/d"
-        val voiceMode=if(useContinuousVoice) "Vosk contínuo · modelo ${continuousVoice?.isModelLoaded==true}" else "Android SpeechRecognizer"
-        val details="ABI: "+Build.SUPPORTED_ABIS.joinToString()+ "\nRAM disponível: "+info.availMem/1048576+" MB\nRAM total: "+info.totalMem/1048576+" MB\nModelo: "+modelFile.length()/1048576+" MB\nVoz: "+voiceMode+"\nCaptura ativa: "+(continuousVoice?.isCapturing==true)+"\nTemperatura bateria: "+temp+" °C\nEstado térmico Android: "+thermal+"\nVoz TTS local: "+ttsReady+"\n"+lastMetrics
+        val voiceMode="Vosk contínuo · serviço de microfone em primeiro plano"
+        val details="ABI: "+Build.SUPPORTED_ABIS.joinToString()+ "\nRAM disponível: "+info.availMem/1048576+" MB\nRAM total: "+info.totalMem/1048576+" MB\nModelo: "+modelFile.length()/1048576+" MB\nVoz: "+voiceMode+"\nModelo de voz pronto: "+prefs.getBoolean("voiceModelLoaded",false)+"\nCaptura ativa: "+prefs.getBoolean("voiceCapturing",false)+"\nTemperatura bateria: "+temp+" °C\nEstado térmico Android: "+thermal+"\nVoz TTS local: "+ttsReady+"\n"+lastMetrics
         AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(details)
             .setNeutralButton("Benchmark"){_,_->ask("Diga em duas frases o que é um robô de companhia.")}.setPositiveButton("Fechar",null).show()
     }
     override fun onResume() {
         super.onResume(); resumed=true
+        prefs.edit().putBoolean(VoiceForegroundService.KEY_APP_VISIBLE,true).apply()
+        if(!voiceReceiverRegistered) {
+            val filter=android.content.IntentFilter().apply {
+                addAction(VoiceForegroundService.ACTION_READY); addAction(VoiceForegroundService.ACTION_TEXT)
+                addAction(VoiceForegroundService.ACTION_ERROR); addAction(VoiceForegroundService.ACTION_STOPPED)
+            }
+            ContextCompat.registerReceiver(this,voiceReceiver,filter,ContextCompat.RECEIVER_NOT_EXPORTED)
+            voiceReceiverRegistered=true
+        }
         sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sensorManager.registerListener(sensorListener,it,SensorManager.SENSOR_DELAY_NORMAL) }
         sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensorManager.registerListener(sensorListener,it,SensorManager.SENSOR_DELAY_NORMAL) }
+        val pending=prefs.getString(VoiceForegroundService.KEY_PENDING_COMMAND,null)
+        if(pending!=null) {
+            prefs.edit().remove(VoiceForegroundService.KEY_PENDING_COMMAND).apply()
+            processRecognizedSpeech(prefs.getString("name","Nilo").orEmpty()+" "+pending)
+        }
         if(voiceEnabled) scheduleListen(500)
     }
     override fun onDestroy() {
         dead=true; voiceEnabled=false; handler.removeCallbacksAndMessages(null); stopCamera()
         sensorManager.unregisterListener(sensorListener)
-        stopVoiceCapture(); continuousVoice?.close(); tts?.stop(); tts?.shutdown(); brain?.cancel()
+        if(voiceReceiverRegistered) { unregisterReceiver(voiceReceiver); voiceReceiverRegistered=false }
+        tts?.stop(); tts?.shutdown(); brain?.cancel()
         worker.execute { brain?.close() }; cameraWorker.shutdown(); localMemory.close()
         super.onDestroy()
     }
     override fun onPause() {
         resumed=false; sensorManager.unregisterListener(sensorListener)
+        prefs.edit().putBoolean(VoiceForegroundService.KEY_APP_VISIBLE,false).apply()
+        listening=false
+        if(voiceReceiverRegistered) { unregisterReceiver(voiceReceiver); voiceReceiverRegistered=false }
         super.onPause()
         handler.removeCallbacks(listenAgain)
-        stopVoiceCapture()
         if(speaking) { tts?.stop(); speaking=false }
     }
 }

@@ -6,7 +6,7 @@
 - Instalar, iniciar sem modelo e testar olhos, toque, sono e retorno.
 - Confirmar que o fluxo Vosk permanece aberto por pelo menos 10 minutos, descarta conversa sem palavra de chamada, aceita palavra de chamada isolada e pedido na mesma frase, e aceita frase direta após **Falar**. **Parar** deve liberar o microfone; ligar novamente deve retomar sem recriar o modelo.
 - Confirmar no Moto G06 o uso de RAM após carregar Vosk e GGUF juntos, t/tokens durante geração e temperatura após 15 minutos de fala. O Vosk small costuma usar cerca de 300 MB em execução, além do arquivo de modelo.
-- Repetir o teste com tela apagada e após alternar de app; registrar que a versão atual pausa no fundo até existir serviço de microfone em primeiro plano.
+- Repetir o teste com tela apagada e após alternar de app; confirmar que a notificação permanece, o fluxo não reinicia, uma chamada sem pedido abre a janela de 8 segundos para a frase seguinte e o pedido fica guardado para abrir o app.
 - Importar GGUF Qwen3.5-0.8B e Qwen3-0.6B separadamente; medir Release com a mesma pergunta. A versão 0.1.3 ativa KleidiAI, lote de prompt 128, 2 threads de geração, 4 de prompt, janela 512 e limite de saída 48 tokens; registrar as métricas antes/depois.
 - Registrar TTFT, tokens/s, memória disponível, estado térmico e temperatura da bateria após 1, 5, 15 minutos. Temperatura da bateria não é temperatura da CPU.
 - Testar cancelamento e reabertura do app; verificar erros de contexto e GGUF inválido.
@@ -16,9 +16,9 @@
 - Interromper testes se houver alerta térmico do aparelho, comportamento instável ou temperatura excessiva.
 
 ## Evolução
-1. Serviço Android de microfone em primeiro plano, com notificação persistente e regras de sono/wake compatíveis com Android 14+.
-2. TTS Piper/Sherpa com fila de frases, interrupção e supressão de eco.
-3. Motor de comportamento com rotina, curiosidade e limites de iniciativa.
+1. Responder sem abrir a tela, movendo inferência/TTS para serviço somente após medir memória e bateria.
+2. Validar regras de sono/wake em Android 14+ e após reinício do aparelho.
+3. TTS Piper/Sherpa com fila de frases, interrupção e supressão de eco.
 4. Ampliar memória SQLite com resumo da história, fatos editáveis e recuperação semântica.
 5. Integrar uma porta de atuadores abstrata antes de escolher hardware e protocolo de servomotores.
 6. Testes 24/48/72h antes de operação contínua.
