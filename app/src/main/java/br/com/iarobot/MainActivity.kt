@@ -252,7 +252,7 @@ class MainActivity : ComponentActivity() {
                             scheduleListen(500)
                         } else processRecognizedSpeech(b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty(),false)
                     }
-                    override fun onSegmentResults(b:Bundle?) {
+                    override fun onSegmentResults(b:Bundle) {
                         sawSpeechSegment=true
                         processRecognizedSpeech(b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty(),true)
                     }
