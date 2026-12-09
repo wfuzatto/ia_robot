@@ -1,4 +1,10 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+val releaseStoreFile = providers.environmentVariable("IA_ROBOT_RELEASE_STORE_FILE").orNull
+val releaseStorePassword = providers.environmentVariable("IA_ROBOT_RELEASE_STORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("IA_ROBOT_RELEASE_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("IA_ROBOT_RELEASE_KEY_PASSWORD").orNull
+val hasStableReleaseKey = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+    .all { !it.isNullOrBlank() }
 android {
     namespace = "br.com.iarobot"
     compileSdk = 35
@@ -7,16 +13,27 @@ android {
         applicationId = "br.com.iarobot"
         minSdk = 28
         targetSdk = 35
-        versionCode = 24
-        versionName = "0.1.23"
+        versionCode = 25
+        versionName = "0.1.24"
         manifestPlaceholders["applicationLabel"] = "IA Robot"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_shared") } }
     }
+    signingConfigs {
+        if (hasStableReleaseKey) {
+            create("stableRelease") {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword!!
+                keyAlias = releaseKeyAlias!!
+                keyPassword = releaseKeyPassword!!
+            }
+        }
+    }
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug") // Test build only; production needs a private signing key.
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug") // Fallback keeps CI buildable; use the same private key for every installable update.
         }
         create("preview") {
             initWith(getByName("release"))

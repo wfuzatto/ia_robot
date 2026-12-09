@@ -43,7 +43,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
+      - name: Decode stable release key if configured
+        shell: bash
+        env:
+          IA_ROBOT_RELEASE_KEYSTORE_BASE64: ${{ secrets.IA_ROBOT_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$IA_ROBOT_RELEASE_KEYSTORE_BASE64" ]; then
+            KEYSTORE="$RUNNER_TEMP/ia-robot-release.jks"
+            printf '%s' "$IA_ROBOT_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+            echo "IA_ROBOT_RELEASE_STORE_FILE=$KEYSTORE" >> "$GITHUB_ENV"
+          fi
       - run: gradle --no-daemon :app:testDebugUnitTest :app:assembleRelease :app:assemblePreview
+        env:
+          IA_ROBOT_RELEASE_STORE_PASSWORD: ${{ secrets.IA_ROBOT_RELEASE_STORE_PASSWORD }}
+          IA_ROBOT_RELEASE_KEY_ALIAS: ${{ secrets.IA_ROBOT_RELEASE_KEY_ALIAS }}
+          IA_ROBOT_RELEASE_KEY_PASSWORD: ${{ secrets.IA_ROBOT_RELEASE_KEY_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with:
           name: ia-robot-android-apks
