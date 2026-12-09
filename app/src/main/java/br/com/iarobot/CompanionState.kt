@@ -29,13 +29,14 @@ class CompanionState(
     initialAnnoyances: Int = 0,
     initialMoodUpdatedAt: Long = System.currentTimeMillis(),
     initialEventLedger: String = "",
-    initialLastConversationAt: Long = System.currentTimeMillis()
+    initialLastConversationAt: Long = System.currentTimeMillis(),
+    private val wallClock: () -> Long = System::currentTimeMillis
 ) {
     private data class MoodEvent(val at: Long, val score: Double, val annoyances: Double)
 
     private var feeling = Feeling.CALM
     private var expiresAt = 0L
-    private var lastConversationWall = initialLastConversationAt.takeIf { it > 0L } ?: System.currentTimeMillis()
+    private var lastConversationWall = initialLastConversationAt.takeIf { it > 0L } ?: wallClock()
     private val events = mutableListOf<MoodEvent>().apply {
         if (initialEventLedger.isNotBlank()) addAll(decode(initialEventLedger))
         else if (initialDailyMood != 50 || initialAnnoyances > 0) {
@@ -74,7 +75,7 @@ class CompanionState(
     /** A completed sleep cycle clears grudges and starts a fresh, happy 24-hour mood. */
     fun wakeHappy(now: Long) {
         react(Feeling.HAPPY, now)
-        val wallNow = System.currentTimeMillis()
+        val wallNow = wallClock()
         events.clear()
         events += MoodEvent(wallNow, 30.0, 0.0) // baseline 50 + 30 = 80%
         lastConversationWall = wallNow
@@ -82,7 +83,7 @@ class CompanionState(
 
     fun ignores(now: Long): Boolean {
         val shortTermAnger = feeling == Feeling.ANGRY && now < expiresAt
-        return shortTermAnger || dailyView().annoyances > 10
+        return shortTermAnger || dailyView(wallClock()).annoyances > 10
     }
 
     fun view(now: Long, sleeping: Boolean): FeelingView {
@@ -99,7 +100,7 @@ class CompanionState(
         return FeelingView(feeling, intensity, ignores(now))
     }
 
-    fun dailyView(now: Long = System.currentTimeMillis()): DailyMoodView {
+    fun dailyView(now: Long = wallClock()): DailyMoodView {
         val mood = calculateMood(now)
         val score = mood.first.roundToInt().coerceIn(0, 100)
         val annoyanceCount = ceil(mood.second).toInt().coerceAtLeast(0)
@@ -114,7 +115,7 @@ class CompanionState(
         return DailyMoodView(score, annoyanceCount, label)
     }
 
-    fun snapshot(now: Long = System.currentTimeMillis()): DailyMoodSnapshot {
+    fun snapshot(now: Long = wallClock()): DailyMoodSnapshot {
         discardExpired(now)
         val mood = calculateMood(now)
         return DailyMoodSnapshot(
@@ -127,11 +128,11 @@ class CompanionState(
     }
 
     private fun markConversation(@Suppress("UNUSED_PARAMETER") elapsedNow: Long) {
-        lastConversationWall = System.currentTimeMillis()
+        lastConversationWall = wallClock()
     }
 
     private fun addDailyEvent(scoreDelta: Double, annoyanceDelta: Double) {
-        val now = System.currentTimeMillis()
+        val now = wallClock()
         discardExpired(now)
         events += MoodEvent(now, scoreDelta, annoyanceDelta)
         // Keep a hard bound even if the robot gets an absurd number of interactions in one day.

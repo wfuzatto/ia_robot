@@ -4,13 +4,41 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
+/** Small offline rules for turning clear first-person statements into editable-by-deletion facts. */
+object MemoryLearning {
+    data class Fact(val key: String, val value: String)
+
+    private val patterns = listOf(
+        "nome" to Regex("(?i)(?:meu nome é|me chamo)\\s+([^,;.!?\\n]{2,64})"),
+        "cidade" to Regex("(?i)(?:eu moro em|moro em|eu vivo em|vivo em)\\s+([^,;.!?\\n]{2,80})"),
+        "trabalho" to Regex("(?i)(?:eu trabalho como|trabalho como|eu trabalho em|trabalho em)\\s+([^,;.!?\\n]{2,80})"),
+        "gostos" to Regex("(?i)(?:eu gosto de|gosto de|eu adoro|adoro)\\s+([^,;.!?\\n]{2,96})"),
+        "preferência" to Regex("(?i)(?:eu prefiro|prefiro)\\s+([^,;.!?\\n]{2,96})"),
+        "pet" to Regex("(?i)(?:meu cachorro se chama|meu cachorro chama|meu gato se chama|meu gato chama|meu pet se chama)\\s+([^,;.!?\\n]{2,64})"),
+        "família" to Regex("(?i)(?:meu filho se chama|minha filha se chama|meu marido se chama|minha esposa se chama)\\s+([^,;.!?\\n]{2,64})")
+    )
+
+    fun extract(text: String): List<Fact> = patterns.mapNotNull { (key, regex) ->
+        regex.find(text)?.groupValues?.getOrNull(1)?.trim(' ', ',', ':', ';', '!', '?', '.')
+            ?.takeIf { it.length >= 2 }
+            ?.let { Fact(key, it.take(96)) }
+    }
+}
+
 /** Keeps a small, searchable conversation journal on this device only. */
-class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db", null, 1) {
+class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE conversations (_id INTEGER PRIMARY KEY AUTOINCREMENT, question TEXT NOT NULL, answer TEXT NOT NULL, created INTEGER NOT NULL)")
+        createFactsTable(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) createFactsTable(db)
+    }
+
+    private fun createFactsTable(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS memory_facts (fact_key TEXT PRIMARY KEY, fact_value TEXT NOT NULL, updated INTEGER NOT NULL)")
+    }
 
     fun remember(question: String, answer: String) {
         writableDatabase.beginTransaction()
@@ -19,18 +47,34 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
                 "INSERT INTO conversations(question, answer, created) VALUES(?, ?, ?)",
                 arrayOf(question.take(480), answer.take(480), System.currentTimeMillis())
             )
+            MemoryLearning.extract(question).forEach { fact ->
+                val value = if (fact.key == "gostos") {
+                    val previous = writableDatabase.rawQuery(
+                        "SELECT fact_value FROM memory_facts WHERE fact_key=?", arrayOf(fact.key)
+                    ).use { c -> if (c.moveToFirst()) c.getString(0) else "" }
+                    (previous.split("; ") + fact.value).distinctBy { it.lowercase() }.takeLast(5).joinToString("; ").take(240)
+                } else fact.value
+                writableDatabase.execSQL(
+                    "INSERT OR REPLACE INTO memory_facts(fact_key, fact_value, updated) VALUES(?, ?, ?)",
+                    arrayOf(fact.key, value, System.currentTimeMillis())
+                )
+            }
             writableDatabase.execSQL("DELETE FROM conversations WHERE _id NOT IN (SELECT _id FROM conversations ORDER BY _id DESC LIMIT 200)")
             writableDatabase.setTransactionSuccessful()
         } finally { writableDatabase.endTransaction() }
     }
 
     /** Return a few recent or keyword-relevant exchanges, bounded for the small on-device model. */
-    fun contextFor(question: String, maxChars: Int = 320): String {
+    fun contextFor(question: String, maxChars: Int = 420): String {
+        val facts = mutableListOf<String>()
+        readableDatabase.rawQuery("SELECT fact_key, fact_value FROM memory_facts ORDER BY updated DESC LIMIT 7", null).use { c ->
+            while (c.moveToNext()) facts += "${c.getString(0)}: ${c.getString(1)}"
+        }
         val rows = mutableListOf<Pair<String, String>>()
         readableDatabase.rawQuery("SELECT question, answer FROM conversations ORDER BY _id DESC LIMIT 40", null).use { c ->
             while (c.moveToNext()) rows += c.getString(0) to c.getString(1)
         }
-        if (rows.isEmpty()) return ""
+        if (rows.isEmpty() && facts.isEmpty()) return ""
         val stop = setOf("para", "como", "qual", "quais", "quando", "onde", "porque", "isso", "essa", "esse", "uma", "umas", "uns", "que", "com", "dos", "das", "por", "mais", "meu", "minha", "seu", "sua", "voce", "voces", "sobre", "quero", "pode", "fazer")
         fun words(text: String) = Regex("[\\p{L}\\p{N}]{3,}").findAll(text.lowercase())
             .map { it.value }.filterNot { it in stop }.toSet()
@@ -40,8 +84,21 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
             .mapIndexed { index, row -> row to (words(row.first + " " + row.second).intersect(terms).size * 100 - index) }
             .filter { it.second > 0 }.sortedByDescending { it.second }.take(2).map { it.first }
         val selected = (relevant + recent).distinct().reversed()
-        return selected.joinToString("\n") { (q, a) -> "Pessoa: ${q.take(100)}\nNilo: ${a.take(100)}" }.takeLast(maxChars)
+        val rememberedFacts = if (facts.isEmpty()) "" else "Fatos lembrados: " + facts.take(3)
+            .joinToString("; ") { fact -> fact.take(80) }.take(240)
+        val exchanges = selected.joinToString("\n") { (q, a) -> "Pessoa: ${q.take(88)}\nNilo: ${a.take(88)}" }
+        if (rememberedFacts.isBlank()) return exchanges.takeLast(maxChars)
+        if (exchanges.isBlank()) return rememberedFacts.take(maxChars)
+        val exchangeBudget = (maxChars - rememberedFacts.length - 1).coerceAtLeast(80)
+        return "$rememberedFacts\n${exchanges.takeLast(exchangeBudget)}"
     }
 
-    fun clearAll() = writableDatabase.delete("conversations", null, null)
+    fun clearAll() {
+        writableDatabase.beginTransaction()
+        try {
+            writableDatabase.delete("conversations", null, null)
+            writableDatabase.delete("memory_facts", null, null)
+            writableDatabase.setTransactionSuccessful()
+        } finally { writableDatabase.endTransaction() }
+    }
 }

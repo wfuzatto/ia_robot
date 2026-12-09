@@ -564,7 +564,7 @@ class MainActivity : ComponentActivity() {
         val style=EditText(this).apply { hint="Manias, bordões e jeito de brincar"; setText(prefs.getString("style","papagaio brincalhão, piadas curtas e bordões de vez em quando")); maxLines=3 }
         val prefix=CheckBox(this).apply { text="Desativar pensamento Qwen3/3.5"; isChecked=prefs.getBoolean("thinkingPrefix",true) }
         layout.addView(name);layout.addView(style);layout.addView(memory)
-        layout.addView(TextView(this).apply { text="Conversas e lembranças ficam só neste aparelho."; setPadding(0,dp(8),0,dp(8)) })
+        layout.addView(TextView(this).apply { text="Conversas e fatos que eu aprender ficam só neste aparelho. Apagar o histórico também apaga esses fatos."; setPadding(0,dp(8),0,dp(8)) })
         layout.addView(Button(this).apply {
             text="Apagar histórico de conversas"; isAllCaps=false
             setOnClickListener {

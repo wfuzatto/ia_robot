@@ -11,7 +11,7 @@ object Behavior {
         fun clean(s: String) = s.replace("<|","").replace("|>","").replace("<think>","").replace("</think>","")
         return "<|im_start|>system\nVocê é " + clean(name).take(32) + ", " + clean(style).take(180) +
             ". Responda em português brasileiro, em até duas frases curtas. Não invente fatos; use o histórico apenas como lembrança. /no_think\nMemória declarada: " +
-            clean(memory).takeLast(160) + "\nHistórico local: " + clean(history).takeLast(192) + "<|im_end|>\n<|im_start|>user\n" + clean(question).take(320) +
+            clean(memory).takeLast(160) + "\nHistórico e fatos locais: " + clean(history).takeLast(320) + "<|im_end|>\n<|im_start|>user\n" + clean(question).take(320) +
             "<|im_end|>\n<|im_start|>assistant\n" + if (thinkingPrefix) "<think>\n\n</think>\n\n" else ""
     }
 

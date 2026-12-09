@@ -4,6 +4,43 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CompanionStateTest {
+    @Test fun dailyMoodPersistsAcrossReloadAndEachInteractionFadesAcross24Hours() {
+        var wall = 1_000_000L
+        val clock = { wall }
+        val state = CompanionState(0, initialDailyMood = 50, initialMoodUpdatedAt = wall,
+            initialLastConversationAt = wall, wallClock = clock)
+
+        state.affection(1_000)
+        assertEquals(62, state.dailyView(wall).score)
+        val saved = state.snapshot(wall)
+        val restored = CompanionState(0, saved.score, saved.annoyances, saved.updatedAt,
+            saved.eventLedger, saved.lastConversationAt, clock)
+        assertEquals(62, restored.dailyView(wall).score)
+
+        wall += 12 * 60 * 60 * 1_000L
+        assertEquals(36, restored.dailyView(wall).score)
+        wall += 12 * 60 * 60 * 1_000L
+        assertEquals(30, restored.dailyView(wall).score)
+    }
+
+    @Test fun moreThanTenAnnoyancesMakesNiloAngryUntilAffectionAndSleepCanResetHim() {
+        var wall = 10_000L
+        val state = CompanionState(0, initialDailyMood = 50, initialMoodUpdatedAt = wall,
+            initialLastConversationAt = wall, wallClock = { wall })
+        repeat(11) { index -> state.insult(index * 11_000L) }
+        assertTrue(state.ignores(11 * 11_000L))
+        assertEquals("Bravo", state.dailyView(wall).label)
+        assertTrue(state.dailyView(wall).score <= 15)
+
+        repeat(2) { state.affection(200_000L + it * 11_000L) }
+        assertFalse(state.ignores(300_000L))
+
+        state.insult(400_000L)
+        state.wakeHappy(500_000L)
+        assertEquals(80, state.dailyView(wall).score)
+        assertEquals(0, state.dailyView(wall).annoyances)
+    }
+
     @Test fun angerFadesAndBrieflyIgnoresRequests() {
         val state=CompanionState(0)
         state.insult(1_000)
