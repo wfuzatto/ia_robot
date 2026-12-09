@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
     private var recognizer: SpeechRecognizer?=null
     private var listening=false
     private var voiceEnabled=true
+    private var resumed=false
     private var voiceRetryDelay=500L
     private var speaking=false
     private var tts: TextToSpeech?=null
@@ -207,7 +208,7 @@ class MainActivity : ComponentActivity() {
         status.text=if(busy) "Interrompendo..." else "Escuta pausada"
     }
     private fun listen() {
-        if(!voiceEnabled || dead || busy || listening || speaking) return
+        if(!voiceEnabled || !resumed || dead || busy || listening || speaking) return
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) { microphonePermission.launch(Manifest.permission.RECORD_AUDIO); return }
         if(Build.VERSION.SDK_INT<31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
             status.text="Reconhecimento offline indisponível. Use Texto."; scheduleListen(10000); return
@@ -261,7 +262,7 @@ class MainActivity : ComponentActivity() {
         } catch(t:Exception) { listening=false; status.text="Voz offline indisponível: "+t.message; scheduleListen() }
     }
     private fun scheduleListen(delay:Long=voiceRetryDelay) {
-        if(!voiceEnabled || dead) return
+        if(!voiceEnabled || !resumed || dead) return
         handler.removeCallbacks(listenAgain)
         handler.postDelayed(listenAgain,delay.coerceIn(300L,10000L))
         voiceRetryDelay=(delay*2).coerceAtMost(10000L)
@@ -365,12 +366,13 @@ class MainActivity : ComponentActivity() {
             .setNeutralButton("Benchmark"){_,_->ask("Diga em duas frases o que é um robô de companhia.")}.setPositiveButton("Fechar",null).show()
     }
     override fun onPause() {
+        resumed=false
         super.onPause()
         handler.removeCallbacks(listenAgain)
         if(listening) { recognizer?.cancel(); recognizer?.destroy(); recognizer=null; listening=false }
         if(speaking) { tts?.stop(); speaking=false }
     }
-    override fun onResume() { super.onResume(); if(voiceEnabled) scheduleListen(500) }
+    override fun onResume() { super.onResume(); resumed=true; if(voiceEnabled) scheduleListen(500) }
     override fun onDestroy() {
         dead=true; voiceEnabled=false; handler.removeCallbacksAndMessages(null); stopCamera()
         recognizer?.cancel(); recognizer?.destroy(); tts?.stop(); tts?.shutdown(); brain?.cancel()

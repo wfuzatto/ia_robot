@@ -19,6 +19,6 @@ object Behavior {
         val name = robotName.trim().ifEmpty { "Nilo" }
         val match = Regex("(?i)(?<![\\p{L}\\p{N}])${Regex.escape(name)}(?![\\p{L}\\p{N}])").find(transcript)
             ?: return null
-        return transcript.substring(match.range.last + 1).trim().trimStart(',', '.', ':', ';', '!', '?', '-')
+        return transcript.substring(match.range.last + 1).trim().trimStart(',', '.', ':', ';', '!', '?', '-').trim()
     }
 }
