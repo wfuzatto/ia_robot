@@ -177,7 +177,14 @@ class MainActivity : ComponentActivity() {
         top.addView(status); top.addView(emotionLabel); top.addView(emotionBar,LinearLayout.LayoutParams(-1,dp(6))); top.addView(response)
         root.addView(top,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
         controls=LinearLayout(this).apply { gravity=Gravity.CENTER; orientation=LinearLayout.HORIZONTAL; setPadding(dp(6),0,dp(6),dp(8)) }
-        button("Falar"){voiceEnabled=true; directListenOnce=true; voiceRetryDelay=500L; status.text="Fale agora"; listen()}
+        button("Falar"){
+            voiceEnabled=true
+            directListenOnce=true
+            voiceRetryDelay=500L
+            if(sleeping) { awakeOverrideUntil=SystemClock.uptimeMillis()+300_000L; setSleeping(false) }
+            status.text="Fale agora"
+            listen()
+        }
         button("Texto"){askDialog()}
         button("Parar"){stopCurrent()}
         button("Modelo"){if(!busy) pickModel.launch(arrayOf("*/*"))}
@@ -307,7 +314,7 @@ class MainActivity : ComponentActivity() {
             recognizer=null
             recognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(this).apply {
                 setRecognitionListener(object:RecognitionListener {
-                override fun onReadyForSpeech(p:Bundle?) { voiceRetryDelay=500L; status.text=if(directListenOnce) "Fale agora" else "Escutando — chame "+prefs.getString("name","Nilo") }
+                override fun onReadyForSpeech(p:Bundle?) { status.text=if(directListenOnce) "Fale agora" else "Escutando — chame "+prefs.getString("name","Nilo") }
                     override fun onBeginningOfSpeech() {}
                     override fun onRmsChanged(v:Float) {}
                     override fun onBufferReceived(b:ByteArray?) {}
@@ -354,19 +361,21 @@ class MainActivity : ComponentActivity() {
         if(command==null) {
             response.text=""
             status.text="Escutando — chame "+prefs.getString("name","Nilo")
-            listening=false; scheduleListen(300)
+            listening=false; scheduleListen(1000)
         } else if(command.isBlank()) {
+            voiceRetryDelay=500L
             listening=false
             response.text="Tô aqui. Manda a boa."
             status.text="Ouvindo você"
             speak(response.text.toString())
         } else if(!ready) {
+            voiceRetryDelay=500L
             listening=false
             response.text="Meu cérebro está carregando; já volto."
             status.text="Carregando cérebro local"
             speak(response.text.toString())
             scheduleListen(300)
-        } else ask(command)
+        } else { voiceRetryDelay=500L; ask(command) }
     }
     private fun scheduleListen(delay:Long=voiceRetryDelay) {
         if(!voiceEnabled || !resumed || dead) return
