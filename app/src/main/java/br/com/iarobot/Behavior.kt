@@ -14,4 +14,11 @@ object Behavior {
             clean(memory).takeLast(240) + "<|im_end|>\n<|im_start|>user\n" + clean(question).take(480) +
             "<|im_end|>\n<|im_start|>assistant\n" + if (thinkingPrefix) "<think>\n\n</think>\n\n" else ""
     }
+
+    fun commandAfterWakeWord(transcript: String, robotName: String): String? {
+        val name = robotName.trim().ifEmpty { "Nilo" }
+        val match = Regex("(?i)(?<![\\p{L}\\p{N}])${Regex.escape(name)}(?![\\p{L}\\p{N}])").find(transcript)
+            ?: return null
+        return transcript.substring(match.range.last + 1).trim().trimStart(',', '.', ':', ';', '!', '?', '-')
+    }
 }

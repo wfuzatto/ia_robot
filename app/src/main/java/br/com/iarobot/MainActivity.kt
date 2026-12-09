@@ -47,6 +47,8 @@ class MainActivity : ComponentActivity() {
     private var cameraEpoch=0
     private var recognizer: SpeechRecognizer?=null
     private var listening=false
+    private var voiceEnabled=true
+    private var voiceRetryDelay=500L
     private var speaking=false
     private var tts: TextToSpeech?=null
     private var ttsReady=false
@@ -77,14 +79,14 @@ class MainActivity : ComponentActivity() {
                 val b=brain ?: LocalBrain().also { brain=it }
                 b.load(tmp)
                 check(tmp.renameTo(modelFile)) { "Não foi possível salvar o modelo." }
-                ui { ready=true; busy=false; status.text="Modelo local pronto"; face.expression=Expression.HAPPY }
+                ui { ready=true; busy=false; status.text="Modelo local pronto"; face.expression=Expression.HAPPY; scheduleListen(500) }
             } catch(t: Throwable) {
                 tmp.delete()
-                ui { ready=false; busy=false; status.text="Falha: "+(t.message ?: t.javaClass.simpleName); face.expression=Expression.SAD }
+                ui { ready=false; busy=false; status.text="Falha: "+(t.message ?: t.javaClass.simpleName); face.expression=Expression.SAD; scheduleListen() }
             }
         }
     }
-    private val microphonePermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) { if(it) listen() else status.text="Microfone não autorizado" }
+    private val microphonePermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) { if(it) listen() else { voiceEnabled=false; status.text="Microfone não autorizado" } }
     private val cameraPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) { if(it) startCamera() else status.text="Câmera não autorizada" }
     private val ticker=object:Runnable {
         override fun run() {
@@ -97,6 +99,7 @@ class MainActivity : ComponentActivity() {
             handler.postDelayed(this,250)
         }
     }
+    private val listenAgain=Runnable { listen() }
     private fun ui(action:()->Unit) = runOnUiThread { if(!dead) action() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -113,7 +116,7 @@ class MainActivity : ComponentActivity() {
         top.addView(status); top.addView(response)
         root.addView(top,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
         controls=LinearLayout(this).apply { gravity=Gravity.CENTER; orientation=LinearLayout.HORIZONTAL; setPadding(dp(6),0,dp(6),dp(8)) }
-        button("Falar"){listen()}
+        button("Falar"){voiceEnabled=true; voiceRetryDelay=500L; listen()}
         button("Texto"){askDialog()}
         button("Parar"){stopCurrent()}
         button("Modelo"){if(!busy) pickModel.launch(arrayOf("*/*"))}
@@ -131,7 +134,10 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
         handler.post(ticker)
         initTts()
-        if(modelFile.exists()) loadSavedModel() else status.text="Importe um GGUF Qwen para começar."
+        if(modelFile.exists()) loadSavedModel() else {
+            status.text="Importe um GGUF Qwen para começar."
+            listen()
+        }
     }
     private fun dp(n:Int)=(n*resources.displayMetrics.density).roundToInt()
     private fun button(label:String,action:()->Unit) {
@@ -148,8 +154,8 @@ class MainActivity : ComponentActivity() {
             try {
                 val b=brain ?: LocalBrain().also { brain=it }
                 b.load(modelFile)
-                ui { busy=false; ready=true; status.text="Modelo local pronto" }
-            } catch(t:Throwable) { ui { busy=false; ready=false; status.text="Falha ao carregar: "+t.message } }
+                ui { busy=false; ready=true; status.text="Modelo local pronto"; scheduleListen(500) }
+            } catch(t:Throwable) { ui { busy=false; ready=false; status.text="Falha ao carregar: "+t.message; scheduleListen() } }
         }
     }
     private fun askDialog() {
@@ -180,58 +186,85 @@ class MainActivity : ComponentActivity() {
                     val rate=if(result.totalMs>result.firstMs && result.firstMs>=0)
                         ((result.tokens-1).coerceAtLeast(0)*1000.0/(result.totalMs-result.firstMs)) else 0.0
                     lastMetrics=String.format(Locale.US,"Tokens: %d | TTFT: %d ms | Total: %d ms | %.2f t/s",result.tokens,result.firstMs,result.totalMs,rate)
-                    if(cancelled) { status.text="Interrompido"; face.expression=Expression.NORMAL }
+                    if(cancelled) { status.text="Interrompido"; face.expression=Expression.NORMAL; scheduleListen() }
                     else {
                         val answer=result.text.substringAfterLast("</think>").trim()
                         response.text=answer; lastQuestion=q; lastAnswer=answer
                         status.text=lastMetrics; face.expression=Expression.HAPPY
-                        if(answer.isNotBlank()) speak(answer)
+                        if(answer.isNotBlank()) speak(answer) else scheduleListen()
                     }
                 }
-            } catch(t:Throwable) { ui { busy=false; status.text="Erro: "+t.message; face.expression=Expression.SAD } }
+            } catch(t:Throwable) { ui { busy=false; status.text="Erro: "+t.message; face.expression=Expression.SAD; scheduleListen() } }
         }
     }
     private fun stopCurrent() {
         cancelled=true
         if(busy) brain?.cancel()
-        recognizer?.cancel(); listening=false; tts?.stop(); speaking=false
+        voiceEnabled=false
+        handler.removeCallbacks(listenAgain)
+        recognizer?.cancel(); recognizer?.destroy(); recognizer=null; listening=false; tts?.stop(); speaking=false
         face.expression=Expression.NORMAL
-        status.text=if(busy) "Interrompendo..." else "Pronto"
+        status.text=if(busy) "Interrompendo..." else "Escuta pausada"
     }
     private fun listen() {
-        if(busy || listening) return
+        if(!voiceEnabled || dead || busy || listening || speaking) return
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) { microphonePermission.launch(Manifest.permission.RECORD_AUDIO); return }
         if(Build.VERSION.SDK_INT<31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            status.text="Reconhecimento offline indisponível. Use Texto."; return
+            status.text="Reconhecimento offline indisponível. Use Texto."; scheduleListen(10000); return
         }
-        tts?.stop(); speaking=false
         try {
             recognizer?.destroy()
+            recognizer=null
             recognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(this).apply {
                 setRecognitionListener(object:RecognitionListener {
-                    override fun onReadyForSpeech(p:Bundle?) { status.text="Ouvindo..." }
+                    override fun onReadyForSpeech(p:Bundle?) { voiceRetryDelay=500L; status.text="Escutando — chame "+prefs.getString("name","Nilo") }
                     override fun onBeginningOfSpeech() {}
                     override fun onRmsChanged(v:Float) {}
                     override fun onBufferReceived(b:ByteArray?) {}
                     override fun onEndOfSpeech() { status.text="Transcrevendo..." }
-                    override fun onError(e:Int) { listening=false; face.expression=Expression.NORMAL; status.text="Reconhecimento local: erro "+e }
+                    override fun onError(e:Int) {
+                        listening=false; face.expression=Expression.NORMAL
+                        status.text=when(e) {
+                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Permita o microfone para eu escutar."
+                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Não ouvi fala. Chame "+prefs.getString("name","Nilo")
+                            SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> "Reconhecimento desconectou; tentando novamente..."
+                            else -> "Reconhecimento local falhou ("+e+"); tentando novamente..."
+                        }
+                        if(e==SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) voiceEnabled=false else scheduleListen()
+                    }
                     override fun onResults(b:Bundle?) {
                         listening=false; face.expression=Expression.NORMAL
-                        val q=b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                        if(q.isNullOrBlank()) status.text="Nenhuma fala reconhecida" else ask(q)
+                        val transcript=b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                        val command=Behavior.commandAfterWakeWord(transcript,prefs.getString("name","Nilo").orEmpty())
+                        if(command==null) { status.text="Escutando — chame "+prefs.getString("name","Nilo"); scheduleListen(300) }
+                        else if(command.isBlank()) {
+                            response.text="Tô aqui. Manda a boa."
+                            status.text="Ouvindo você"
+                            speak(response.text.toString())
+                        } else if(!ready) {
+                            response.text="Meu cérebro ainda não está carregado. Importe um modelo GGUF."
+                            status.text="Modelo GGUF necessário"
+                            speak(response.text.toString())
+                        } else ask(command)
                     }
                     override fun onPartialResults(b:Bundle?) { response.text=b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty() }
                     override fun onEvent(e:Int,b:Bundle?) {}
                 })
             }
-            listening=true; face.expression=Expression.LISTENING
+            listening=true; face.expression=Expression.LISTENING; status.text="Iniciando escuta local..."
             recognizer?.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE,"pt-BR")
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
             })
-        } catch(t:Exception) { listening=false; status.text="Voz offline indisponível: "+t.message }
+        } catch(t:Exception) { listening=false; status.text="Voz offline indisponível: "+t.message; scheduleListen() }
+    }
+    private fun scheduleListen(delay:Long=voiceRetryDelay) {
+        if(!voiceEnabled || dead) return
+        handler.removeCallbacks(listenAgain)
+        handler.postDelayed(listenAgain,delay.coerceIn(300L,10000L))
+        voiceRetryDelay=(delay*2).coerceAtMost(10000L)
     }
     private fun initTts() {
         tts=TextToSpeech(this) { result ->
@@ -242,15 +275,15 @@ class MainActivity : ComponentActivity() {
             ttsReady=voice!=null && engine.setVoice(voice)==TextToSpeech.SUCCESS
             engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
                 override fun onStart(id:String?) { ui { speaking=true; face.expression=Expression.SPEAKING } }
-                override fun onDone(id:String?) { ui { speaking=false; face.expression=Expression.NORMAL } }
-                @Deprecated("Deprecated in Java") override fun onError(id:String?) { ui { speaking=false; face.expression=Expression.NORMAL } }
+                override fun onDone(id:String?) { ui { speaking=false; face.expression=Expression.NORMAL; scheduleListen(300) } }
+                @Deprecated("Deprecated in Java") override fun onError(id:String?) { ui { speaking=false; face.expression=Expression.NORMAL; scheduleListen(300) } }
             })
         }
     }
     private fun speak(text:String) {
-        if(!ttsReady) { status.append(" · voz local não instalada"); return }
+        if(!ttsReady) { status.append(" · voz local não instalada"); scheduleListen(300); return }
         speaking=true
-        if(tts?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"reply")!=TextToSpeech.SUCCESS) speaking=false
+        if(tts?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"reply")!=TextToSpeech.SUCCESS) { speaking=false; scheduleListen(300) }
     }
     private fun toggleCamera() {
         if(cameraEnabled) { stopCamera(); status.text="Câmera desligada"; return }
@@ -331,10 +364,16 @@ class MainActivity : ComponentActivity() {
         AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(details)
             .setNeutralButton("Benchmark"){_,_->ask("Diga em duas frases o que é um robô de companhia.")}.setPositiveButton("Fechar",null).show()
     }
-    override fun onPause() { super.onPause(); if(listening || speaking) stopCurrent() }
+    override fun onPause() {
+        super.onPause()
+        handler.removeCallbacks(listenAgain)
+        if(listening) { recognizer?.cancel(); recognizer?.destroy(); recognizer=null; listening=false }
+        if(speaking) { tts?.stop(); speaking=false }
+    }
+    override fun onResume() { super.onResume(); if(voiceEnabled) scheduleListen(500) }
     override fun onDestroy() {
-        dead=true; handler.removeCallbacksAndMessages(null); stopCamera()
-        recognizer?.destroy(); tts?.stop(); tts?.shutdown(); brain?.cancel()
+        dead=true; voiceEnabled=false; handler.removeCallbacksAndMessages(null); stopCamera()
+        recognizer?.cancel(); recognizer?.destroy(); tts?.stop(); tts?.shutdown(); brain?.cancel()
         worker.execute { brain?.close() }; cameraWorker.shutdown()
         super.onDestroy()
     }

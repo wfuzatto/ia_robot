@@ -13,11 +13,13 @@ Protótipo v0.1.0 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robô
 ## Primeiro uso
 1. Baixe um GGUF de texto Qwen3.5-0.8B Q4_K_M ou Qwen3-0.6B Q4_K_M e copie para o celular. Pesos não incluídos. Confira origem, licença e hash do arquivo com seu fornecedor.
 2. Abra o aplicativo em paisagem, toque em **Modelo** e selecione o arquivo. O arquivo será copiado ao armazenamento privado; reserve espaço para a cópia.
-3. **Texto** permite conversar. **Dados** exibe RAM, temperatura de bateria, tempo até primeiro token, tokens/s e benchmark.
-4. **Falar** usa exclusivamente reconhecimento Android on-device (API 31+), se o serviço e idioma estiverem instalados. Sem disponibilidade, use Texto. A voz de saída só usa uma voz portuguesa local instalada, sem fallback para voz de rede.
-5. **Câmera** ativa detecção local de faces e direcionamento dos olhos, sem identificação biométrica ou gravação de imagens.
-6. **Ajustes** configura nome (provisório Nilo), memória declarada e 2/4/6/8 threads. Para Qwen2.5, desmarque o prefixo de pensamento Qwen3/3.5.
-7. Teste em modo avião. O aplicativo não declara permissão INTERNET; a obtenção inicial dos modelos e vozes é externa.
+3. Autorize o microfone. Com o aplicativo aberto, a escuta local começa automaticamente e reinicia após silêncio ou falha do serviço. Diga **“Nilo”** para chamar; diga **“Nilo, [pedido]”** para conversar. **Falar** retoma a escuta e **Parar** pausa.
+4. **Texto** permite conversar. **Dados** exibe RAM, temperatura de bateria, tempo até primeiro token, tokens/s e benchmark.
+5. O reconhecimento de voz usa o serviço Android on-device (API 31+) e o idioma português instalado. Se indisponível, use Texto. A escuta contínua funciona enquanto o aplicativo está em primeiro plano; escuta em segundo plano com tela apagada ainda exige um serviço de microfone em primeiro plano e notificação persistente.
+6. A voz de saída só usa uma voz portuguesa local instalada, sem fallback para voz de rede.
+7. **Câmera** ativa detecção local de faces e direcionamento dos olhos, sem identificação biométrica ou gravação de imagens.
+8. **Ajustes** configura nome (provisório Nilo), memória declarada e 2/4/6/8 threads. Para Qwen2.5, desmarque o prefixo de pensamento Qwen3/3.5.
+9. Teste em modo avião. O app não deve usar rede; a obtenção inicial dos modelos e vozes é externa.
 
 ## Implementado no código
 - Rosto Canvas procedural com piscadas, olhar suave, expressões de estado, toque e repouso.
@@ -28,9 +30,9 @@ Protótipo v0.1.0 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robô
 - Diagnóstico e testes unitários iniciais.
 
 ## Limitações / próximos passos
-- Compilação, compatibilidade dos pesos e desempenho real devem ser confirmados; nenhum benchmark físico foi realizado.
-- STT Android depende do serviço offline e idioma instalados. Vosk/Sherpa e Piper próprios ainda não integrados.
-- TTS começa ao final da resposta, não por frases. Sem wake word, VAD próprio ou escuta contínua.
+- O GGUF Qwen3-0.6B Q4_K_M carregou no Moto G06 e gerou texto offline. A primeira medição física ficou em 0,55 token/s, abaixo da meta experimental.
+- STT contínuo depende do serviço e pacote de idioma offline do Android. O app retenta após silêncio e desconexão, mas por enquanto só escuta enquanto está em primeiro plano; Vosk/Sherpa ainda não foram integrados.
+- TTS começa ao final da resposta, não por frases. A palavra de chamada é o nome configurado; VAD próprio e escuta em segundo plano ainda não foram integrados.
 - Sem memória semântica, identificação de pessoas, gestos avançados ou falas autônomas; estado emocional é simulado.
 - Contexto e formato de prompt são específicos dos Qwen de texto; outros GGUFs não são garantidos. Não usar VLM ou projector.
 - O aplicativo é de primeiro plano; não é um serviço 24/7. Ver docs/VALIDACAO.md.

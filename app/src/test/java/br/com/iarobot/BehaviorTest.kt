@@ -12,4 +12,9 @@ class BehaviorTest {
         assertFalse(p.contains("<|im_start|>system<|im_end|>"))
         assertTrue(p.endsWith("</think>\n\n"))
     }
+    @Test fun commandRequiresWakeWordAndRemovesIt() {
+        assertEquals("conta uma piada",Behavior.commandAfterWakeWord("Ei Nilo, conta uma piada","Nilo"))
+        assertEquals("",Behavior.commandAfterWakeWord("Nilo","Nilo"))
+        assertNull(Behavior.commandAfterWakeWord("Conta uma piada","Nilo"))
+    }
 }
