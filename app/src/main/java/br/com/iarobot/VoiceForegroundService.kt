@@ -340,13 +340,12 @@ class VoiceForegroundService : Service() {
         val prefs = getSharedPreferences("robot", MODE_PRIVATE)
         if (!inferenceBusy.compareAndSet(false, true)) {
             prefs.edit().putString(KEY_PENDING_COMMAND, command).apply()
+            updateNotification("Nilo ouviu outro pedido · guardado para depois")
             return
         }
-        val resumeAfter = !paused
-        paused = true
-        cancelCaptureRecovery()
-        voice?.pause()
-        prefs.edit().putBoolean("voiceCapturing", false).putBoolean(KEY_INFERENCE_BUSY, true)
+        // Keep Vosk capturing during generation. The Activity also leaves the foreground
+        // microphone running; pausing here used to release and reopen AudioRecord each reply.
+        prefs.edit().putBoolean("voiceCapturing", true).putBoolean(KEY_INFERENCE_BUSY, true)
             .putString(KEY_PENDING_COMMAND, command).apply()
         updateNotification("Nilo ouviu você · pensando localmente…")
         val power = getSystemService(POWER_SERVICE) as PowerManager
@@ -380,7 +379,7 @@ class VoiceForegroundService : Service() {
                     persistMood(prefs, companion)
                     val acknowledgement="Combinado! Quando você disser ‘${phrase.trigger}’, eu respondo ‘${phrase.reply}’."
                     memory.remember(command, acknowledgement)
-                    prefs.edit().putString(KEY_PENDING_ANSWER, acknowledgement).remove(KEY_PENDING_COMMAND).apply()
+                    saveAnswerForCommand(prefs, command, acknowledgement)
                     updateNotification("Nilo: $acknowledgement")
                     broadcast(ACTION_BACKGROUND_ANSWER, acknowledgement)
                     return@execute
@@ -389,7 +388,7 @@ class VoiceForegroundService : Service() {
                     companion.conversation(now)
                     persistMood(prefs, companion)
                     memory.remember(command, learnedReply)
-                    prefs.edit().putString(KEY_PENDING_ANSWER, learnedReply).remove(KEY_PENDING_COMMAND).apply()
+                    saveAnswerForCommand(prefs, command, learnedReply)
                     updateNotification("Nilo: $learnedReply")
                     broadcast(ACTION_BACKGROUND_ANSWER, learnedReply)
                     return@execute
@@ -397,7 +396,7 @@ class VoiceForegroundService : Service() {
                 if (Behavior.isInsult(command)) {
                     companion.insult(now)
                     persistMood(prefs, companion)
-                    prefs.edit().remove(KEY_PENDING_COMMAND).apply()
+                    clearPendingIfCurrent(prefs, command)
                     updateNotification("Nilo ficou bravo · carinho ajuda a fazer as pazes")
                     return@execute
                 }
@@ -424,7 +423,7 @@ class VoiceForegroundService : Service() {
                 val answer = result.text.substringAfterLast("</think>").trim().take(500)
                 if (answer.isNotBlank()) {
                     memory.remember(command, answer)
-                    prefs.edit().putString(KEY_PENDING_ANSWER, answer).remove(KEY_PENDING_COMMAND).apply()
+                    saveAnswerForCommand(prefs, command, answer)
                     updateNotification("Nilo: $answer")
                     broadcast(ACTION_BACKGROUND_ANSWER, answer)
                 } else updateNotification("Não consegui pensar numa resposta · tente de novo")
@@ -435,14 +434,23 @@ class VoiceForegroundService : Service() {
                 if (wakeLock.isHeld) wakeLock.release()
                 inferenceBusy.set(false)
                 prefs.edit().putBoolean(KEY_INFERENCE_BUSY, false).apply()
-                if (resumeAfter && !pauseRequested && !stopped) {
-                    paused = false
-                    voice?.resume()
-                    prefs.edit().putBoolean("voiceCapturing", true).apply()
+                val pending = prefs.getString(KEY_PENDING_COMMAND, null)
+                if (!keepPendingCommand && pending == command) clearPendingIfCurrent(prefs, command)
+                if (!keepPendingCommand && pending != null && pending != command && !stopped) {
+                    handler.post { if (!paused && !stopped) handleBackgroundCommand(pending) }
                 }
-                if (!keepPendingCommand) prefs.edit().remove(KEY_PENDING_COMMAND).apply()
             }
         }
+    }
+
+    private fun saveAnswerForCommand(prefs: android.content.SharedPreferences, command: String, answer: String) {
+        val edit = prefs.edit().putString(KEY_PENDING_ANSWER, answer)
+        if (prefs.getString(KEY_PENDING_COMMAND, null) == command) edit.remove(KEY_PENDING_COMMAND)
+        edit.apply()
+    }
+
+    private fun clearPendingIfCurrent(prefs: android.content.SharedPreferences, command: String) {
+        if (prefs.getString(KEY_PENDING_COMMAND, null) == command) prefs.edit().remove(KEY_PENDING_COMMAND).apply()
     }
 
     private fun persistMood(prefs: android.content.SharedPreferences, state: CompanionState) {

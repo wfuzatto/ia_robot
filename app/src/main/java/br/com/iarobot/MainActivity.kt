@@ -192,7 +192,21 @@ class MainActivity : ComponentActivity() {
                 }
                 VoiceForegroundService.ACTION_TEXT -> {
                     val text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
-                    if(voiceEnabled && resumed && (!busy || allowVoiceWhileLoading) && !speaking && !sleeping) processRecognizedSpeech(text)
+                    if(voiceEnabled && resumed && !speaking && !sleeping) {
+                        if(!busy || allowVoiceWhileLoading) processRecognizedSpeech(text)
+                        else if(!loadingModel) {
+                            val direct=directListenOnce
+                            val command=Behavior.commandForListening(text,prefs.getString("name","Nilo").orEmpty(),direct)
+                            if(direct && command!=null) directListenOnce=false
+                            if(!command.isNullOrBlank()) {
+                                val current=pendingQuestion
+                                if(current==null || (command.length>current.length && command.startsWith(current, ignoreCase=true))) {
+                                    pendingQuestion=command
+                                    status.text="Ouvi outro pedido · respondo assim que terminar"
+                                }
+                            }
+                        }
+                    }
                 }
                 VoiceForegroundService.ACTION_BACKGROUND_ANSWER -> {
                     setResponse(intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty())
@@ -271,7 +285,13 @@ class MainActivity : ComponentActivity() {
             handler.postDelayed(this,250)
         }
     }
-    private val listenAgain=Runnable { listen() }
+    private val listenAgain=Runnable {
+        val queued=pendingQuestion
+        if(queued!=null && ready && !busy) {
+            pendingQuestion=null
+            ask(queued)
+        } else listen()
+    }
     private fun ui(action:()->Unit) = runOnUiThread { if(!dead) action() }
     private fun setResponse(text:CharSequence?) {
         reactionMessageGeneration++
@@ -442,13 +462,12 @@ class MainActivity : ComponentActivity() {
         }
         if(!ready) {
             if(modelFile.isFile) {
-                if(pendingQuestion==null) pendingQuestion=q
+                val current=pendingQuestion
+                if(current==null || (q.length>current.length && q.startsWith(current, ignoreCase=true))) pendingQuestion=q
                 if(!loadingModel) loadSavedModel()
-                val waiting="Ouvi você. Meu cérebro local ainda está carregando; deixei seu pedido na fila."
-                setResponse(waiting)
-                status.text="Pedido guardado · aguardando o cérebro local"
+                setResponse("")
+                status.text="Carregando o cérebro · seu pedido ficou na fila"
                 face.expression=Expression.LISTENING
-                speak(waiting)
                 return
             }
             val message="Meu cérebro ainda não foi importado. Toque em Modelo e escolha um arquivo GGUF."
@@ -457,7 +476,8 @@ class MainActivity : ComponentActivity() {
         val b=LocalBrainRuntime.brain
         companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
         if(cameraEnabled) { resumeCameraAfterInference=true; stopCamera() }
-        pauseVoiceForResponse(); tts?.stop(); speaking=false
+        tts?.stop(); speaking=false
+        if(voiceEnabled) listen()
         busy=true; cancelled=false; lastTouch=SystemClock.uptimeMillis()
         face.expression=Expression.THINKING; setResponse(""); status.text="Pensando localmente..."
         val threads=2
@@ -543,8 +563,8 @@ class MainActivity : ComponentActivity() {
     }
     private fun speak(text:String) {
         handler.removeCallbacks(listenAgain)
-        pauseVoiceForResponse()
         if(!ttsReady) { status.append(" · voz local não instalada"); scheduleListen(300); return }
+        pauseVoiceForResponse()
         speaking=true
         if(tts?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"reply")!=TextToSpeech.SUCCESS) { speaking=false; scheduleListen(300) }
     }

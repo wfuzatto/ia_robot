@@ -67,6 +67,11 @@
 ## Respostas instantâneas — Preview 0.1.38
 - Pedidos de piada usam o catálogo offline mesmo depois que o GGUF está pronto; confirmar que não aparece o estado “Pensando localmente”.
 
+## Captura contínua durante geração — Preview 0.1.39
+- A captura Vosk permanece ativa durante a inferência em primeiro plano e em segundo plano; a câmera continua desligada durante a geração.
+- Dizer uma segunda chamada enquanto Nilo responde deve deixar uma pergunta na fila e atendê-la após terminar a fala atual, sem reiniciar o microfone a cada token ou a cada resposta.
+- Conferir chamadas enquanto o app está visível e com a tela apagada, além de confirmar que sono e **Parar** ainda liberam a captura.
+
 ## Assinatura para atualizações
 - Os logs dos builds GitHub Actions #46, #50 e #51 mostram os campos da chave de assinatura vazios. O fallback de debug assina cada APK com uma chave temporária do runner; uma instalação de outro build pode ser recusada pelo Android.
 - Antes de guardar novos dados no pacote `br.com.iarobot.previewsafe`, configurar os quatro secrets `IA_ROBOT_RELEASE_KEYSTORE_BASE64`, `IA_ROBOT_RELEASE_STORE_PASSWORD`, `IA_ROBOT_RELEASE_KEY_ALIAS` e `IA_ROBOT_RELEASE_KEY_PASSWORD` com uma chave permanente. Não registrar nem imprimir os valores nos logs.
