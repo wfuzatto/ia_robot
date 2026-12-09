@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 /** Small offline rules for turning clear first-person statements into editable-by-deletion facts. */
 object MemoryLearning {
     data class Fact(val key: String, val value: String)
+    data class Catchphrase(val trigger: String, val reply: String)
 
     private val patterns = listOf(
         "nome" to Regex("(?i)(?:meu nome é|me chamo)\\s+([^,;.!?\\n]{2,64})"),
@@ -17,27 +18,48 @@ object MemoryLearning {
         "pet" to Regex("(?i)(?:meu cachorro se chama|meu cachorro chama|meu gato se chama|meu gato chama|meu pet se chama)\\s+([^,;.!?\\n]{2,64})"),
         "família" to Regex("(?i)(?:meu filho se chama|minha filha se chama|meu marido se chama|minha esposa se chama)\\s+([^,;.!?\\n]{2,64})")
     )
+    private val catchphrasePattern = Regex(
+        "(?i)(?:quando|se) eu (?:disser|falar)\\s+['\"“]?([^,'\".!?\\n]{2,80})['\"”]?\\s*,?\\s*(?:você\\s+)?(?:responda(?:\\s+com)?|diga|fale)\\s+['\"“]?([^.!?\\n]{1,120})"
+    )
 
     fun extract(text: String): List<Fact> = patterns.mapNotNull { (key, regex) ->
         regex.find(text)?.groupValues?.getOrNull(1)?.trim(' ', ',', ':', ';', '!', '?', '.')
             ?.takeIf { it.length >= 2 }
             ?.let { Fact(key, it.take(96)) }
     }
+
+    fun extractCatchphrase(text: String): Catchphrase? = catchphrasePattern.find(text)?.let { match ->
+        val trigger = match.groupValues[1].trim(' ', '\'', '"', '“', '”', ',', ':', ';')
+        val reply = match.groupValues[2].trim(' ', '\'', '"', '“', '”', ',', ':', ';', '.')
+        if (trigger.length < 2 || normalizePhrase(trigger).isBlank() || reply.isBlank()) null
+        else Catchphrase(trigger.take(80), reply.take(120))
+    }
+
+    fun normalizePhrase(text: String): String = java.text.Normalizer.normalize(text.lowercase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+        .trim()
 }
 
 /** Keeps a small, searchable conversation journal on this device only. */
-class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db", null, 2) {
+class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db", null, 3) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE conversations (_id INTEGER PRIMARY KEY AUTOINCREMENT, question TEXT NOT NULL, answer TEXT NOT NULL, created INTEGER NOT NULL)")
         createFactsTable(db)
+        createCatchphrasesTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createFactsTable(db)
+        if (oldVersion < 3) createCatchphrasesTable(db)
     }
 
     private fun createFactsTable(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS memory_facts (fact_key TEXT PRIMARY KEY, fact_value TEXT NOT NULL, updated INTEGER NOT NULL)")
+    }
+
+    private fun createCatchphrasesTable(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS memory_catchphrases (trigger_key TEXT PRIMARY KEY, trigger_text TEXT NOT NULL, reply_text TEXT NOT NULL, updated INTEGER NOT NULL)")
     }
 
     fun remember(question: String, answer: String) {
@@ -59,9 +81,24 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
                     arrayOf(fact.key, value, System.currentTimeMillis())
                 )
             }
+            MemoryLearning.extractCatchphrase(question)?.let { phrase ->
+                writableDatabase.execSQL(
+                    "INSERT OR REPLACE INTO memory_catchphrases(trigger_key, trigger_text, reply_text, updated) VALUES(?, ?, ?, ?)",
+                    arrayOf(MemoryLearning.normalizePhrase(phrase.trigger), phrase.trigger, phrase.reply, System.currentTimeMillis())
+                )
+            }
             writableDatabase.execSQL("DELETE FROM conversations WHERE _id NOT IN (SELECT _id FROM conversations ORDER BY _id DESC LIMIT 200)")
             writableDatabase.setTransactionSuccessful()
         } finally { writableDatabase.endTransaction() }
+    }
+
+    /** Exact normalized phrase matching avoids surprising replies to unrelated sentences. */
+    fun learnedCatchphraseReply(question: String): String? {
+        val key = MemoryLearning.normalizePhrase(question)
+        if (key.isBlank()) return null
+        readableDatabase.rawQuery(
+            "SELECT reply_text FROM memory_catchphrases WHERE trigger_key=? LIMIT 1", arrayOf(key)
+        ).use { c -> return if (c.moveToFirst()) c.getString(0) else null }
     }
 
     /** Return a few recent or keyword-relevant exchanges, bounded for the small on-device model. */
@@ -70,11 +107,15 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
         readableDatabase.rawQuery("SELECT fact_key, fact_value FROM memory_facts ORDER BY updated DESC LIMIT 7", null).use { c ->
             while (c.moveToNext()) facts += "${c.getString(0)}: ${c.getString(1)}"
         }
+        val catchphrases = mutableListOf<String>()
+        readableDatabase.rawQuery("SELECT trigger_text, reply_text FROM memory_catchphrases ORDER BY updated DESC LIMIT 3", null).use { c ->
+            while (c.moveToNext()) catchphrases += "${c.getString(0)} → ${c.getString(1)}"
+        }
         val rows = mutableListOf<Pair<String, String>>()
         readableDatabase.rawQuery("SELECT question, answer FROM conversations ORDER BY _id DESC LIMIT 40", null).use { c ->
             while (c.moveToNext()) rows += c.getString(0) to c.getString(1)
         }
-        if (rows.isEmpty() && facts.isEmpty()) return ""
+        if (rows.isEmpty() && facts.isEmpty() && catchphrases.isEmpty()) return ""
         val stop = setOf("para", "como", "qual", "quais", "quando", "onde", "porque", "isso", "essa", "esse", "uma", "umas", "uns", "que", "com", "dos", "das", "por", "mais", "meu", "minha", "seu", "sua", "voce", "voces", "sobre", "quero", "pode", "fazer")
         fun words(text: String) = Regex("[\\p{L}\\p{N}]{3,}").findAll(text.lowercase())
             .map { it.value }.filterNot { it in stop }.toSet()
@@ -86,11 +127,13 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
         val selected = (relevant + recent).distinct().reversed()
         val rememberedFacts = if (facts.isEmpty()) "" else "Fatos lembrados: " + facts.take(3)
             .joinToString("; ") { fact -> fact.take(80) }.take(240)
+        val rememberedCatchphrases = if (catchphrases.isEmpty()) "" else "Bordões aprendidos: " + catchphrases.joinToString("; ").take(140)
+        val remembered = listOf(rememberedFacts, rememberedCatchphrases).filter { it.isNotBlank() }.joinToString("\n")
         val exchanges = selected.joinToString("\n") { (q, a) -> "Pessoa: ${q.take(88)}\nNilo: ${a.take(88)}" }
-        if (rememberedFacts.isBlank()) return exchanges.takeLast(maxChars)
-        if (exchanges.isBlank()) return rememberedFacts.take(maxChars)
-        val exchangeBudget = (maxChars - rememberedFacts.length - 1).coerceAtLeast(80)
-        return "$rememberedFacts\n${exchanges.takeLast(exchangeBudget)}"
+        if (remembered.isBlank()) return exchanges.takeLast(maxChars)
+        if (exchanges.isBlank()) return remembered.take(maxChars)
+        val exchangeBudget = (maxChars - remembered.length - 1).coerceAtLeast(80)
+        return "$remembered\n${exchanges.takeLast(exchangeBudget)}"
     }
 
     fun clearAll() {
@@ -98,6 +141,7 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
         try {
             writableDatabase.delete("conversations", null, null)
             writableDatabase.delete("memory_facts", null, null)
+            writableDatabase.delete("memory_catchphrases", null, null)
             writableDatabase.setTransactionSuccessful()
         } finally { writableDatabase.endTransaction() }
     }

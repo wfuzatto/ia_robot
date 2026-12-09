@@ -357,11 +357,6 @@ class VoiceForegroundService : Service() {
         LocalBrainRuntime.worker.execute {
             var keepPendingCommand = false
             try {
-                if (!modelFile.exists()) {
-                    keepPendingCommand = true
-                    updateNotification("Ouvi seu pedido · abra o app e importe o GGUF")
-                    return@execute
-                }
                 val now = SystemClock.uptimeMillis()
                 val companion = CompanionState(
                     now,
@@ -380,11 +375,35 @@ class VoiceForegroundService : Service() {
                     updateNotification("Ainda tô bravo · hoje você vai ter que esperar")
                     return@execute
                 }
+                MemoryLearning.extractCatchphrase(command)?.let { phrase ->
+                    companion.conversation(now)
+                    persistMood(prefs, companion)
+                    val acknowledgement="Combinado! Quando você disser ‘${phrase.trigger}’, eu respondo ‘${phrase.reply}’."
+                    memory.remember(command, acknowledgement)
+                    prefs.edit().putString(KEY_PENDING_ANSWER, acknowledgement).remove(KEY_PENDING_COMMAND).apply()
+                    updateNotification("Nilo: $acknowledgement")
+                    broadcast(ACTION_BACKGROUND_ANSWER, acknowledgement)
+                    return@execute
+                }
+                memory.learnedCatchphraseReply(command)?.let { learnedReply ->
+                    companion.conversation(now)
+                    persistMood(prefs, companion)
+                    memory.remember(command, learnedReply)
+                    prefs.edit().putString(KEY_PENDING_ANSWER, learnedReply).remove(KEY_PENDING_COMMAND).apply()
+                    updateNotification("Nilo: $learnedReply")
+                    broadcast(ACTION_BACKGROUND_ANSWER, learnedReply)
+                    return@execute
+                }
                 if (Behavior.isInsult(command)) {
                     companion.insult(now)
                     persistMood(prefs, companion)
                     prefs.edit().remove(KEY_PENDING_COMMAND).apply()
                     updateNotification("Nilo ficou bravo · carinho ajuda a fazer as pazes")
+                    return@execute
+                }
+                if (!modelFile.exists()) {
+                    keepPendingCommand = true
+                    updateNotification("Ouvi seu pedido · abra o app e importe o GGUF")
                     return@execute
                 }
                 companion.conversation(now)

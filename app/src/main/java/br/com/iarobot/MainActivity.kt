@@ -320,6 +320,19 @@ class MainActivity : ComponentActivity() {
             if(Behavior.isInsult(q)) { companion.insult(SystemClock.uptimeMillis()); persistDailyMood() }
             status.text="Ainda tô bravo · volto já"; return
         }
+        MemoryLearning.extractCatchphrase(q)?.let { phrase ->
+            companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
+            val acknowledgement="Combinado! Quando você disser ‘${phrase.trigger}’, eu respondo ‘${phrase.reply}’."
+            localMemory.remember(q,acknowledgement)
+            response.text=acknowledgement; status.text="Bordão aprendido · guardado neste aparelho"
+            face.expression=Expression.HAPPY; speak(acknowledgement); return
+        }
+        localMemory.learnedCatchphraseReply(q)?.let { learnedReply ->
+            companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
+            localMemory.remember(q,learnedReply)
+            response.text=learnedReply; status.text="Bordão aprendido · resposta instantânea"
+            face.expression=Expression.HAPPY; speak(learnedReply); return
+        }
         if(Behavior.isInsult(q)) {
             companion.insult(SystemClock.uptimeMillis()); face.expression=Expression.ANGRY
             persistDailyMood()
@@ -564,7 +577,7 @@ class MainActivity : ComponentActivity() {
         val style=EditText(this).apply { hint="Manias, bordões e jeito de brincar"; setText(prefs.getString("style","papagaio brincalhão, piadas curtas e bordões de vez em quando")); maxLines=3 }
         val prefix=CheckBox(this).apply { text="Desativar pensamento Qwen3/3.5"; isChecked=prefs.getBoolean("thinkingPrefix",true) }
         layout.addView(name);layout.addView(style);layout.addView(memory)
-        layout.addView(TextView(this).apply { text="Conversas e fatos que eu aprender ficam só neste aparelho. Apagar o histórico também apaga esses fatos."; setPadding(0,dp(8),0,dp(8)) })
+        layout.addView(TextView(this).apply { text="Conversas, fatos e bordões que eu aprender ficam só neste aparelho. Apagar o histórico também apaga esses aprendizados."; setPadding(0,dp(8),0,dp(8)) })
         layout.addView(Button(this).apply {
             text="Apagar histórico de conversas"; isAllCaps=false
             setOnClickListener {

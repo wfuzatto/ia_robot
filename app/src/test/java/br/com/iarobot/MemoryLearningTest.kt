@@ -16,4 +16,19 @@ class MemoryLearningTest {
     @Test fun doesNotGuessFactsWhenTheUserDidNotStateOne() {
         assertTrue(MemoryLearning.extract("Conte uma piada sobre um gato").isEmpty())
     }
+
+    @Test fun learnsExplicitCallAndResponseCatchphrases() {
+        val phrase = MemoryLearning.extractCatchphrase("""Quando eu disser "banana", responda "macaco".""")
+        assertEquals("banana", phrase?.trigger)
+        assertEquals("macaco", phrase?.reply)
+    }
+
+    @Test fun normalizesAccentsAndPunctuationForExactCatchphraseMatching() {
+        assertEquals(MemoryLearning.normalizePhrase("Açaí, não!"), MemoryLearning.normalizePhrase("acai nao"))
+        assertEquals("responda com cafe", MemoryLearning.normalizePhrase("Responda com café!"))
+    }
+
+    @Test fun ignoresAmbiguousCatchphraseInstructions() {
+        assertEquals(null, MemoryLearning.extractCatchphrase("Gosto de uma piada sobre banana."))
+    }
 }
