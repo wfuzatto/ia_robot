@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
     private var resumeCameraAfterInference=false
     private var lightLux=0f
     private var hasLightSensor=false
-    private var sleeping=prefs.getBoolean("sleeping",false)
+    private var sleeping=false
     private var awakeOverrideUntil=0L
     private var lastAcceleration=0f
     private var hasMess=false
@@ -193,6 +193,7 @@ class MainActivity : ComponentActivity() {
     private fun ui(action:()->Unit) = runOnUiThread { if(!dead) action() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        sleeping=prefs.getBoolean("sleeping",false)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility=(View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
         val root=FrameLayout(this)
