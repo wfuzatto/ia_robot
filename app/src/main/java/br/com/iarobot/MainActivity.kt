@@ -65,6 +65,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var controls: LinearLayout
     private var busy=false
     private var ready=false
+    private var loadingModel=false
+    private var pendingQuestion:String?=null
     private var dead=false
     private var cancelled=false
     private var lastTouch=SystemClock.uptimeMillis()
@@ -132,7 +134,8 @@ class MainActivity : ComponentActivity() {
     private var reactionMessageReset:Runnable?=null
     private val pickModel=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if(uri==null || busy) return@registerForActivityResult
-        busy=true; ready=false; face.expression=Expression.THINKING; status.text="Importando modelo..."
+        busy=true; ready=false; loadingModel=true; pendingQuestion=null
+        face.expression=Expression.THINKING; status.text="Importando modelo..."
         pauseVoiceForResponse()
         worker.execute {
             val tmp=File(filesDir,"import.gguf")
@@ -155,10 +158,19 @@ class MainActivity : ComponentActivity() {
                 if(modelFile.exists()) modelFile.delete()
                 check(tmp.renameTo(modelFile)) { "Não foi possível salvar o modelo." }
                 LocalBrainRuntime.load(modelFile, forceReload=true)
-                ui { ready=true; busy=false; status.text="Modelo local pronto"; face.expression=Expression.HAPPY; scheduleListen(500) }
+                ui {
+                    ready=true; busy=false; loadingModel=false
+                    status.text="Modelo local pronto"; face.expression=Expression.HAPPY
+                    val pending=pendingQuestion; pendingQuestion=null
+                    if(pending!=null) ask(pending) else scheduleListen(500)
+                }
             } catch(t: Throwable) {
                 tmp.delete()
-                ui { ready=false; busy=false; status.text="Falha: "+(t.message ?: t.javaClass.simpleName); face.expression=Expression.SAD; scheduleListen() }
+                ui {
+                    ready=false; busy=false; loadingModel=false; pendingQuestion=null
+                    status.text="Falha ao carregar o cérebro: "+(t.message ?: t.javaClass.simpleName)
+                    face.expression=Expression.SAD; scheduleListen()
+                }
             }
         }
     }
@@ -174,7 +186,7 @@ class MainActivity : ComponentActivity() {
                 }
                 VoiceForegroundService.ACTION_TEXT -> {
                     val text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
-                    if(voiceEnabled && resumed && !busy && !speaking && !sleeping) processRecognizedSpeech(text)
+                    if(voiceEnabled && resumed && (!busy || loadingModel) && !speaking && !sleeping) processRecognizedSpeech(text)
                 }
                 VoiceForegroundService.ACTION_BACKGROUND_ANSWER -> {
                     setResponse(intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty())
@@ -361,13 +373,24 @@ class MainActivity : ComponentActivity() {
         },LinearLayout.LayoutParams(0,dp(44),1f).apply { setMargins(dp(2),0,dp(2),0) })
     }
     private fun loadSavedModel() {
-        busy=true; status.text="Carregando modelo..."
+        if(loadingModel || !modelFile.isFile) return
+        busy=true; loadingModel=true; status.text="Carregando modelo local..."
         pauseVoiceForResponse()
         worker.execute {
             try {
                 LocalBrainRuntime.load(modelFile)
-                ui { busy=false; ready=true; status.text="Modelo local pronto"; scheduleListen(500) }
-            } catch(t:Throwable) { ui { busy=false; ready=false; status.text="Falha ao carregar: "+t.message; scheduleListen() } }
+                ui {
+                    busy=false; loadingModel=false; ready=true; status.text="Modelo local pronto"
+                    val pending=pendingQuestion; pendingQuestion=null
+                    if(pending!=null) ask(pending) else scheduleListen(500)
+                }
+            } catch(t:Throwable) {
+                ui {
+                    busy=false; loadingModel=false; ready=false; pendingQuestion=null
+                    status.text="Falha ao carregar o cérebro: "+(t.message ?: t.javaClass.simpleName)
+                    scheduleListen()
+                }
+            }
         }
     }
     private fun askDialog() {
@@ -403,7 +426,16 @@ class MainActivity : ComponentActivity() {
             status.text="Bravo · respiro e já volto"
             speak(response.text.toString()); return
         }
-        if(!ready) { status.text="Importe um modelo GGUF primeiro."; return }
+        if(!ready) {
+            if(modelFile.isFile) {
+                if(pendingQuestion==null) pendingQuestion=q
+                if(!loadingModel) loadSavedModel()
+                status.text="Carregando o cérebro local · já vou responder"
+                return
+            }
+            val message="Meu cérebro ainda não foi importado. Toque em Modelo e escolha um arquivo GGUF."
+            setResponse(message); status.text=message; speak(message); return
+        }
         val b=LocalBrainRuntime.brain
         companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
         if(cameraEnabled) { resumeCameraAfterInference=true; stopCamera() }
@@ -472,11 +504,14 @@ class MainActivity : ComponentActivity() {
             speak(response.text.toString())
         } else if(!ready) {
             voiceRetryDelay=500L
-            pauseVoiceForResponse()
-            showTransientReaction("Meu cérebro está carregando; já volto.")
-            status.text="Carregando cérebro local"
-            speak(response.text.toString())
-            scheduleListen(300)
+            if(modelFile.isFile) {
+                if(pendingQuestion==null) pendingQuestion=command
+                if(!loadingModel) loadSavedModel()
+                status.text="Carregando o cérebro local · já vou responder"
+            } else {
+                val message="Meu cérebro ainda não foi importado. Toque em Modelo e escolha um arquivo GGUF."
+                setResponse(message); status.text=message; speak(message)
+            }
         } else { voiceRetryDelay=500L; ask(command) }
     }
     private fun scheduleListen(delay:Long=voiceRetryDelay) {
@@ -740,3 +775,4 @@ class MainActivity : ComponentActivity() {
         if(speaking) { tts?.stop(); speaking=false }
     }
 }
+

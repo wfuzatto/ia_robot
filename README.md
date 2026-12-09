@@ -1,6 +1,6 @@
 # IA Robot — Android offline
 
-Protótipo v0.1.32 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robôs de companhia, sem atuadores externos. **Ainda não é uma versão final validada em uso prolongado.**
+Protótipo v0.1.33 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robôs de companhia, sem atuadores externos. **Ainda não é uma versão final validada em uso prolongado.**
 
 ## Compilar
 - Android Studio com JDK 17, SDK 35, NDK 27.2.12479018 e CMake 3.22.1.
@@ -55,3 +55,4 @@ Protótipo v0.1.32 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em rob�
 - https://alphacephei.com/vosk/models
 - https://developer.android.com/reference/android/speech/SpeechRecognizer
 - https://developers.google.com/ml-kit/vision/face-detection/android
+
