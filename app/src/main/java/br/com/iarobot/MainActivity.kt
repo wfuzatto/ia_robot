@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
     private val cameraWorker = Executors.newSingleThreadExecutor()
     private val handler=Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("robot",MODE_PRIVATE) }
+    private val localMemory by lazy { LocalMemory(this) }
     private val modelFile by lazy { File(filesDir,"model.gguf") }
     private var brain: LocalBrain?=null
     private lateinit var face: RobotFace
@@ -48,14 +49,13 @@ class MainActivity : ComponentActivity() {
     private var recognizer: SpeechRecognizer?=null
     private var listening=false
     private var voiceEnabled=true
+    private var directListenOnce=false
     private var resumed=false
     private var voiceRetryDelay=500L
     private var speaking=false
     private var tts: TextToSpeech?=null
     private var ttsReady=false
     private var lastMetrics="Nenhum teste executado."
-    private var lastQuestion=""
-    private var lastAnswer=""
     private val pickModel=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if(uri==null || busy) return@registerForActivityResult
         busy=true; ready=false; face.expression=Expression.THINKING; status.text="Importando modelo..."
@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
         top.addView(status); top.addView(response)
         root.addView(top,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
         controls=LinearLayout(this).apply { gravity=Gravity.CENTER; orientation=LinearLayout.HORIZONTAL; setPadding(dp(6),0,dp(6),dp(8)) }
-        button("Falar"){voiceEnabled=true; voiceRetryDelay=500L; listen()}
+        button("Falar"){voiceEnabled=true; directListenOnce=true; voiceRetryDelay=500L; status.text="Fale agora"; listen()}
         button("Texto"){askDialog()}
         button("Parar"){stopCurrent()}
         button("Modelo"){if(!busy) pickModel.launch(arrayOf("*/*"))}
@@ -173,15 +173,17 @@ class MainActivity : ComponentActivity() {
         recognizer?.cancel(); listening=false; tts?.stop(); speaking=false
         busy=true; cancelled=false; lastTouch=SystemClock.uptimeMillis()
         face.expression=Expression.THINKING; response.text=""; status.text="Pensando localmente..."
-        val threads=prefs.getInt("threads",4)
-        val context=(prefs.getString("memory","").orEmpty()+"\n"+lastQuestion.take(80)+" "+lastAnswer.take(100)).takeLast(240)
-        val prompt=Behavior.prompt(prefs.getString("name","Nilo").orEmpty(),context,q,prefs.getBoolean("thinkingPrefix",true))
+        val threads=prefs.getInt("threads",2)
+        val history=localMemory.contextFor(q)
+        val prompt=Behavior.prompt(prefs.getString("name","Nilo").orEmpty(),prefs.getString("memory","").orEmpty(),history,q,prefs.getBoolean("thinkingPrefix",true))
         b.resetCancel()
         worker.execute {
             try {
                 val result=b.generate(prompt,threads) { part ->
                     ui { if(!cancelled) { response.text=part; face.expression=Expression.THINKING } }
                 }
+                val answer=result.text.substringAfterLast("</think>").trim()
+                if(answer.isNotBlank() && !cancelled) localMemory.remember(q,answer)
                 ui {
                     busy=false
                     val rate=if(result.totalMs>result.firstMs && result.firstMs>=0)
@@ -189,8 +191,7 @@ class MainActivity : ComponentActivity() {
                     lastMetrics=String.format(Locale.US,"Tokens: %d | TTFT: %d ms | Total: %d ms | %.2f t/s",result.tokens,result.firstMs,result.totalMs,rate)
                     if(cancelled) { status.text="Interrompido"; face.expression=Expression.NORMAL; scheduleListen() }
                     else {
-                        val answer=result.text.substringAfterLast("</think>").trim()
-                        response.text=answer; lastQuestion=q; lastAnswer=answer
+                        response.text=answer
                         status.text=lastMetrics; face.expression=Expression.HAPPY
                         if(answer.isNotBlank()) speak(answer) else scheduleListen()
                     }
@@ -218,7 +219,7 @@ class MainActivity : ComponentActivity() {
             recognizer=null
             recognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(this).apply {
                 setRecognitionListener(object:RecognitionListener {
-                    override fun onReadyForSpeech(p:Bundle?) { voiceRetryDelay=500L; status.text="Escutando — chame "+prefs.getString("name","Nilo") }
+                override fun onReadyForSpeech(p:Bundle?) { voiceRetryDelay=500L; status.text=if(directListenOnce) "Fale agora" else "Escutando — chame "+prefs.getString("name","Nilo") }
                     override fun onBeginningOfSpeech() {}
                     override fun onRmsChanged(v:Float) {}
                     override fun onBufferReceived(b:ByteArray?) {}
@@ -243,7 +244,8 @@ class MainActivity : ComponentActivity() {
                     override fun onResults(b:Bundle?) {
                         listening=false; face.expression=Expression.NORMAL
                         val transcript=b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                        val command=Behavior.commandAfterWakeWord(transcript,prefs.getString("name","Nilo").orEmpty())
+                        val command=Behavior.commandForListening(transcript,prefs.getString("name","Nilo").orEmpty(),directListenOnce)
+                        directListenOnce=false
                         if(command==null) { status.text="Escutando — chame "+prefs.getString("name","Nilo"); scheduleListen(300) }
                         else if(command.isBlank()) {
                             response.text="Tô aqui. Manda a boa."
@@ -355,11 +357,23 @@ class MainActivity : ComponentActivity() {
         val layout=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),0,dp(20),0) }
         val name=EditText(this).apply { hint="Nome do robô"; setText(prefs.getString("name","Nilo")) }
         val memory=EditText(this).apply { hint="Memória declarada (nome, preferências)"; setText(prefs.getString("memory","")); maxLines=3 }
-        val threads=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf(2,4,6,8)); setSelection(listOf(2,4,6,8).indexOf(prefs.getInt("threads",4)).coerceAtLeast(0)) }
+        val threads=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf(2,4,6,8)); setSelection(listOf(2,4,6,8).indexOf(prefs.getInt("threads",2)).coerceAtLeast(0)) }
         val prefix=CheckBox(this).apply { text="Desativar pensamento Qwen3/3.5"; isChecked=prefs.getBoolean("thinkingPrefix",true) }
-        layout.addView(name);layout.addView(memory);layout.addView(TextView(this).apply { text="Threads CPU" });layout.addView(threads);layout.addView(prefix)
+        layout.addView(name);layout.addView(memory)
+        layout.addView(TextView(this).apply { text="Conversas e lembranças ficam só neste aparelho."; setPadding(0,dp(8),0,dp(8)) })
+        layout.addView(Button(this).apply {
+            text="Apagar histórico de conversas"; isAllCaps=false
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity).setMessage("Apagar todas as conversas salvas neste aparelho?")
+                    .setNegativeButton("Cancelar",null).setPositiveButton("Apagar") { _,_ ->
+                        localMemory.clearAll()
+                        Toast.makeText(this@MainActivity,"Histórico apagado",Toast.LENGTH_SHORT).show()
+                    }.show()
+            }
+        })
+        layout.addView(TextView(this).apply { text="Threads CPU" });layout.addView(threads);layout.addView(prefix)
         AlertDialog.Builder(this).setTitle("Configuração local").setView(layout)
-            .setNegativeButton("Cancelar",null).setNeutralButton("Limpar memória"){_,_->prefs.edit().remove("memory").apply(); lastQuestion="";lastAnswer=""}
+            .setNegativeButton("Cancelar",null).setNeutralButton("Limpar memória"){_,_->prefs.edit().remove("memory").apply()}
             .setPositiveButton("Salvar"){_,_->prefs.edit().putString("name",name.text.toString().take(32)).putString("memory",memory.text.toString().take(240)).putInt("threads",threads.selectedItem as Int).putBoolean("thinkingPrefix",prefix.isChecked).apply()}.show()
     }
     private fun diagnostics() {
@@ -383,8 +397,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         dead=true; voiceEnabled=false; handler.removeCallbacksAndMessages(null); stopCamera()
         recognizer?.cancel(); recognizer?.destroy(); tts?.stop(); tts?.shutdown(); brain?.cancel()
-        worker.execute { brain?.close() }; cameraWorker.shutdown()
+        worker.execute { brain?.close() }; cameraWorker.shutdown(); localMemory.close()
         super.onDestroy()
     }
 }
-

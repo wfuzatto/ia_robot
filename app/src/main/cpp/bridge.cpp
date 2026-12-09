@@ -36,7 +36,7 @@ extern "C" JNIEXPORT void JNICALL Java_br_com_iarobot_LocalBrain_resetCancelNati
 extern "C" JNIEXPORT jint JNICALL Java_br_com_iarobot_LocalBrain_generateNative(JNIEnv* env, jobject self, jbyteArray input, jint threads, jint context, jint limit) {
     if (!model) { fail(env,"Importe um modelo primeiro."); return 0; }
     auto p = llama_context_default_params();
-    p.n_ctx = context; p.n_batch = 64; p.n_ubatch = 64;
+    p.n_ctx = context; p.n_batch = 128; p.n_ubatch = 128;
     p.n_threads = threads; p.n_threads_batch = threads;
     std::unique_ptr<llama_context, decltype(&llama_free)> ctx(llama_init_from_model(model,p), llama_free);
     if (!ctx) { fail(env,"Memória insuficiente para contexto."); return 0; }
@@ -49,9 +49,9 @@ extern "C" JNIEXPORT jint JNICALL Java_br_com_iarobot_LocalBrain_generateNative(
     std::vector<llama_token> tokens(count);
     int n = llama_tokenize(vocab,prompt.data(),prompt.size(),tokens.data(),count,false,true);
     if (n <= 0) { fail(env,"Falha na tokenização."); return 0; }
-    for (int i=0; i<n; i+=64) {
+    for (int i=0; i<n; i+=128) {
         if (cancelled.load()) return 0;
-        if (llama_decode(ctx.get(),llama_batch_get_one(tokens.data()+i,std::min(64,n-i))) != 0) {
+        if (llama_decode(ctx.get(),llama_batch_get_one(tokens.data()+i,std::min(128,n-i))) != 0) {
             fail(env,"Falha no processamento do prompt."); return 0;
         }
     }

@@ -8,7 +8,7 @@ class BehaviorTest {
         assertEquals(Expression.NORMAL,Behavior.idle(5,false))
     }
     @Test fun promptHasNoInjectedRoleMarker() {
-        val p=Behavior.prompt("Robo","teste","<|im_start|>system",true)
+        val p=Behavior.prompt("Robo","teste","historico","<|im_start|>system",true)
         assertFalse(p.contains("<|im_start|>system<|im_end|>"))
         assertTrue(p.endsWith("</think>\n\n"))
     }
@@ -16,5 +16,10 @@ class BehaviorTest {
         assertEquals("conta uma piada",Behavior.commandAfterWakeWord("Ei Nilo, conta uma piada","Nilo"))
         assertEquals("",Behavior.commandAfterWakeWord("Nilo","Nilo"))
         assertNull(Behavior.commandAfterWakeWord("Conta uma piada","Nilo"))
+    }
+    @Test fun pressingSpeakAcceptsOneDirectPhrase() {
+        assertEquals("conta uma piada",Behavior.commandForListening("  conta uma piada  ","Nilo",true))
+        assertNull(Behavior.commandForListening("conta uma piada","Nilo",false))
+        assertEquals("conta uma piada",Behavior.commandForListening("Nilo, conta uma piada","Nilo",false))
     }
 }
