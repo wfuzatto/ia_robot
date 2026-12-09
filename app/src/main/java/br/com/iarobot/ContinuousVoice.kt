@@ -1,0 +1,149 @@
+package br.com.iarobot
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONObject
+import org.vosk.Model
+import org.vosk.Recognizer
+import org.vosk.android.RecognitionListener
+import org.vosk.android.SpeechService
+import org.vosk.android.StorageService
+
+/** A single local AudioRecord stream; unlike Android SpeechRecognizer, silence never ends it. */
+class ContinuousVoice(context: Context, private val listener: Listener) {
+    interface Listener {
+        fun onReady()
+        fun onText(text: String)
+        fun onError(error: String)
+    }
+
+    private val appContext = context.applicationContext
+    private val main = Handler(Looper.getMainLooper())
+    private var model: Model? = null
+    private var recognizer: Recognizer? = null
+    private var speech: SpeechService? = null
+    private var preparing = false
+    private var requested = false
+    private var closed = false
+
+    val isModelLoaded: Boolean get() = model != null
+    val isCapturing: Boolean get() = speech != null && requested
+
+    @Synchronized fun start() {
+        if (closed) return
+        requested = true
+        speech?.let {
+            it.setPause(false)
+            main.post { listener.onReady() }
+            return
+        }
+        if (preparing) return
+        val loaded = model
+        if (loaded != null) {
+            startCapture(loaded)
+            return
+        }
+        preparing = true
+        main.post { listener.onError("Preparando reconhecimento de voz local…") }
+        StorageService.unpack(
+            appContext,
+            MODEL_ASSET,
+            MODEL_FOLDER,
+            { loadedModel ->
+                synchronized(this) {
+                    preparing = false
+                    if (closed) loadedModel.close()
+                    else {
+                        model = loadedModel
+                        if (requested) startCapture(loadedModel)
+                    }
+                }
+            },
+            { error ->
+                synchronized(this) { preparing = false }
+                main.post { listener.onError("Não consegui preparar o ouvido local: ${error.message ?: "erro de leitura"}") }
+            }
+        )
+    }
+
+    @Synchronized fun pause() {
+        requested = false
+        speech?.setPause(true)
+    }
+
+    @Synchronized fun resume() {
+        if (closed) return
+        requested = true
+        val active = speech
+        if (active != null) {
+            active.setPause(false)
+            main.post { listener.onReady() }
+        } else start()
+    }
+
+    @Synchronized fun stop() {
+        requested = false
+        releaseCapture()
+    }
+
+    @Synchronized fun close() {
+        if (closed) return
+        closed = true
+        requested = false
+        releaseCapture()
+        model?.close()
+        model = null
+    }
+
+    private fun startCapture(loadedModel: Model) {
+        if (!requested || closed || speech != null) return
+        try {
+            val rec = Recognizer(loadedModel, SAMPLE_RATE)
+            val capture = SpeechService(rec, SAMPLE_RATE)
+            recognizer = rec
+            speech = capture
+            if (!capture.startListening(object : RecognitionListener {
+                override fun onResult(hypothesis: String) = deliver(hypothesis)
+                override fun onFinalResult(hypothesis: String) = deliver(hypothesis)
+                override fun onPartialResult(hypothesis: String) = Unit
+                override fun onError(error: Exception) = fail("Microfone local falhou: ${error.message ?: error.javaClass.simpleName}")
+                override fun onTimeout() = Unit
+            })) {
+                releaseCapture()
+                fail("O fluxo contínuo já estava ativo.")
+                return
+            }
+            main.post { listener.onReady() }
+        } catch (error: Exception) {
+            releaseCapture()
+            fail("Não consegui abrir o microfone: ${error.message ?: error.javaClass.simpleName}")
+        }
+    }
+
+    private fun deliver(hypothesis: String) {
+        val text = try { JSONObject(hypothesis).optString("text").trim() } catch (_: Exception) { "" }
+        if (text.isNotBlank()) main.post { if (!closed && requested) listener.onText(text) }
+    }
+
+    private fun fail(message: String) {
+        synchronized(this) { requested = false; releaseCapture() }
+        main.post { if (!closed) listener.onError(message) }
+    }
+
+    private fun releaseCapture() {
+        val active = speech
+        speech = null
+        val rec = recognizer
+        recognizer = null
+        try { active?.cancel() } catch (_: Exception) { }
+        try { active?.shutdown() } catch (_: Exception) { }
+        try { rec?.close() } catch (_: Exception) { }
+    }
+
+    companion object {
+        const val MODEL_ASSET = "vosk-model-pt"
+        const val MODEL_FOLDER = "voice-models"
+        private const val SAMPLE_RATE = 16_000f
+    }
+}

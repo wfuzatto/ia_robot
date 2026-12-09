@@ -42,7 +42,9 @@ class MainActivity : ComponentActivity() {
             SystemClock.uptimeMillis(),
             prefs.getInt("dailyMood", 65),
             prefs.getInt("dailyAnnoyances", 0),
-            prefs.getLong("dailyMoodUpdatedAt", System.currentTimeMillis())
+            prefs.getLong("dailyMoodUpdatedAt", System.currentTimeMillis()),
+            prefs.getString("dailyMoodEvents", "").orEmpty(),
+            prefs.getLong("dailyLastConversationAt", System.currentTimeMillis())
         )
     }
     private val sensorManager by lazy { getSystemService(SENSOR_SERVICE) as SensorManager }
@@ -67,6 +69,8 @@ class MainActivity : ComponentActivity() {
     private var cameraEnabled=false
     private var cameraEpoch=0
     private var recognizer: SpeechRecognizer?=null
+    private var continuousVoice: ContinuousVoice?=null
+    private var useContinuousVoice=true
     private var listening=false
     private var voiceEnabled=true
     private var directListenOnce=false
@@ -74,7 +78,7 @@ class MainActivity : ComponentActivity() {
     private var resumeCameraAfterInference=false
     private var lightLux=0f
     private var hasLightSensor=false
-    private var sleeping=false
+    private var sleeping=prefs.getBoolean("sleeping",false)
     private var awakeOverrideUntil=0L
     private var lastAcceleration=0f
     private var hasMess=false
@@ -94,7 +98,7 @@ class MainActivity : ComponentActivity() {
                 if(movement>6.0f && now-lastShakeAt>1200L) {
                     lastShakeAt=now
                     if(sleeping) wakeFromSensor("Ei! Senti um chacoalhão")
-                    else { companion.wake(now); face.expression=Expression.SURPRISED; status.text="Senti um chacoalhão!" }
+                    else { companion.wake(now); persistDailyMood(); face.expression=Expression.SURPRISED; status.text="Senti um chacoalhão!" }
                 }
             }
         }
@@ -109,6 +113,7 @@ class MainActivity : ComponentActivity() {
     private val pickModel=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if(uri==null || busy) return@registerForActivityResult
         busy=true; ready=false; face.expression=Expression.THINKING; status.text="Importando modelo..."
+        pauseVoiceForResponse()
         worker.execute {
             val tmp=File(filesDir,"import.gguf")
             try {
@@ -157,7 +162,7 @@ class MainActivity : ComponentActivity() {
             emotionBar.progressTintList=ColorStateList.valueOf(emotionColor)
             val wallNow=System.currentTimeMillis()
             val dailyMood=companion.dailyView(wallNow)
-            dailyMoodLabel.text="Humor do dia · ${dailyMood.label} · ${dailyMood.score}%"
+            dailyMoodLabel.text="Humor 24h · ${dailyMood.label} · ${dailyMood.score}% · incômodos ${dailyMood.annoyances}"
             dailyMoodBar.progress=dailyMood.score
             val dailyColor=when {
                 dailyMood.score<20 -> Color.rgb(255,75,86)
@@ -264,6 +269,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun loadSavedModel() {
         busy=true; status.text="Carregando modelo..."
+        pauseVoiceForResponse()
         worker.execute {
             try {
                 val b=brain ?: LocalBrain().also { brain=it }
@@ -296,7 +302,7 @@ class MainActivity : ComponentActivity() {
         val b=brain ?: return
         companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
         if(cameraEnabled) { resumeCameraAfterInference=true; stopCamera() }
-        recognizer?.cancel(); listening=false; tts?.stop(); speaking=false
+        pauseVoiceForResponse(); tts?.stop(); speaking=false
         busy=true; cancelled=false; lastTouch=SystemClock.uptimeMillis()
         face.expression=Expression.THINKING; response.text=""; status.text="Pensando localmente..."
         val threads=2
@@ -331,13 +337,34 @@ class MainActivity : ComponentActivity() {
         if(busy) brain?.cancel()
         voiceEnabled=false
         handler.removeCallbacks(listenAgain)
-        recognizer?.cancel(); recognizer?.destroy(); recognizer=null; listening=false; tts?.stop(); speaking=false
+        stopVoiceCapture(); tts?.stop(); speaking=false
         face.expression=Expression.NORMAL
         status.text=if(busy) "Interrompendo..." else "Escuta pausada"
     }
     private fun listen() {
         if(!voiceEnabled || !resumed || dead || busy || listening || speaking || sleeping || shouldSleepNow(SystemClock.uptimeMillis())) return
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) { microphonePermission.launch(Manifest.permission.RECORD_AUDIO); return }
+        if(useContinuousVoice) {
+            val engine=continuousVoice ?: ContinuousVoice(this,object:ContinuousVoice.Listener {
+                override fun onReady() = ui {
+                    if(voiceEnabled && resumed && !busy && !sleeping) {
+                        listening=true; face.expression=Expression.LISTENING
+                        status.text=if(directListenOnce) "Fale agora" else "Escutando — chame "+prefs.getString("name","Nilo")
+                    }
+                }
+                override fun onText(text:String) = ui {
+                    if(voiceEnabled && resumed && !busy && !speaking && !sleeping) processRecognizedSpeech(text)
+                }
+                override fun onError(error:String) = ui {
+                    listening=false; face.expression=Expression.NORMAL
+                    status.text="$error · usando reconhecimento Android"
+                    useContinuousVoice=false
+                    scheduleListen(500)
+                }
+            }).also { continuousVoice=it }
+            engine.start()
+            return
+        }
         if(Build.VERSION.SDK_INT<31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
             status.text="Reconhecimento offline indisponível. Use Texto."; scheduleListen(10000); return
         }
@@ -394,16 +421,16 @@ class MainActivity : ComponentActivity() {
         if(command==null) {
             response.text=""
             status.text="Escutando — chame "+prefs.getString("name","Nilo")
-            listening=false; scheduleListen(300)
+            if(!useContinuousVoice) { listening=false; scheduleListen(300) }
         } else if(command.isBlank()) {
             voiceRetryDelay=500L
-            listening=false
+            pauseVoiceForResponse()
             response.text="Tô aqui. Manda a boa."
             status.text="Ouvindo você"
             speak(response.text.toString())
         } else if(!ready) {
             voiceRetryDelay=500L
-            listening=false
+            pauseVoiceForResponse()
             response.text="Meu cérebro está carregando; já volto."
             status.text="Carregando cérebro local"
             speak(response.text.toString())
@@ -431,10 +458,20 @@ class MainActivity : ComponentActivity() {
     }
     private fun speak(text:String) {
         handler.removeCallbacks(listenAgain)
-        if(listening) { recognizer?.cancel(); recognizer?.destroy(); recognizer=null; listening=false }
+        pauseVoiceForResponse()
         if(!ttsReady) { status.append(" · voz local não instalada"); scheduleListen(300); return }
         speaking=true
         if(tts?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"reply")!=TextToSpeech.SUCCESS) { speaking=false; scheduleListen(300) }
+    }
+    private fun pauseVoiceForResponse() {
+        if(useContinuousVoice) continuousVoice?.pause()
+        else { recognizer?.cancel(); recognizer?.destroy(); recognizer=null }
+        listening=false
+    }
+    private fun stopVoiceCapture() {
+        continuousVoice?.stop()
+        recognizer?.cancel(); recognizer?.destroy(); recognizer=null
+        listening=false
     }
     private fun toggleCamera() {
         if(busy) return
@@ -508,9 +545,10 @@ class MainActivity : ComponentActivity() {
     }
     private fun setSleeping(value:Boolean) {
         sleeping=value
+        prefs.edit().putBoolean("sleeping",value).apply()
         if(value) {
             handler.removeCallbacks(listenAgain)
-            recognizer?.cancel(); recognizer?.destroy(); recognizer=null; listening=false
+            stopVoiceCapture()
             if(speaking) { tts?.stop(); speaking=false }
             if(cameraEnabled) { resumeCameraAfterSleep=true; stopCamera() }
             face.expression=Expression.SLEEP
@@ -528,6 +566,7 @@ class MainActivity : ComponentActivity() {
     private fun wakeFromSensor(message:String) {
         awakeOverrideUntil=SystemClock.uptimeMillis()+300_000L
         if(sleeping) setSleeping(false) else companion.wake(SystemClock.uptimeMillis())
+        persistDailyMood()
         response.text=message
         status.text="Acordado pelo sensor"
         if(voiceEnabled) scheduleListen(300)
@@ -535,7 +574,9 @@ class MainActivity : ComponentActivity() {
     private fun persistDailyMood(now:Long=System.currentTimeMillis()) {
         val snapshot=companion.snapshot(now)
         prefs.edit().putInt("dailyMood",snapshot.score).putInt("dailyAnnoyances",snapshot.annoyances)
-            .putLong("dailyMoodUpdatedAt",snapshot.updatedAt).apply()
+            .putLong("dailyMoodUpdatedAt",snapshot.updatedAt)
+            .putString("dailyMoodEvents",snapshot.eventLedger)
+            .putLong("dailyLastConversationAt",snapshot.lastConversationAt).apply()
         lastMoodSaveAt=now
     }
     private fun updateMess() {
@@ -583,7 +624,8 @@ class MainActivity : ComponentActivity() {
         val battery=registerReceiver(null,android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val temp=(battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,0) ?: 0)/10.0
         val thermal=if(Build.VERSION.SDK_INT>=29) (getSystemService(POWER_SERVICE) as PowerManager).currentThermalStatus.toString() else "n/d"
-        val details="ABI: "+Build.SUPPORTED_ABIS.joinToString()+ "\nRAM disponível: "+info.availMem/1048576+" MB\nRAM total: "+info.totalMem/1048576+" MB\nModelo: "+modelFile.length()/1048576+" MB\nTemperatura bateria: "+temp+" °C\nEstado térmico Android: "+thermal+"\nVoz local: "+ttsReady+"\n"+lastMetrics
+        val voiceMode=if(useContinuousVoice) "Vosk contínuo · modelo ${continuousVoice?.isModelLoaded==true}" else "Android SpeechRecognizer"
+        val details="ABI: "+Build.SUPPORTED_ABIS.joinToString()+ "\nRAM disponível: "+info.availMem/1048576+" MB\nRAM total: "+info.totalMem/1048576+" MB\nModelo: "+modelFile.length()/1048576+" MB\nVoz: "+voiceMode+"\nCaptura ativa: "+(continuousVoice?.isCapturing==true)+"\nTemperatura bateria: "+temp+" °C\nEstado térmico Android: "+thermal+"\nVoz TTS local: "+ttsReady+"\n"+lastMetrics
         AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(details)
             .setNeutralButton("Benchmark"){_,_->ask("Diga em duas frases o que é um robô de companhia.")}.setPositiveButton("Fechar",null).show()
     }
@@ -596,7 +638,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         dead=true; voiceEnabled=false; handler.removeCallbacksAndMessages(null); stopCamera()
         sensorManager.unregisterListener(sensorListener)
-        recognizer?.cancel(); recognizer?.destroy(); tts?.stop(); tts?.shutdown(); brain?.cancel()
+        stopVoiceCapture(); continuousVoice?.close(); tts?.stop(); tts?.shutdown(); brain?.cancel()
         worker.execute { brain?.close() }; cameraWorker.shutdown(); localMemory.close()
         super.onDestroy()
     }
@@ -604,7 +646,7 @@ class MainActivity : ComponentActivity() {
         resumed=false; sensorManager.unregisterListener(sensorListener)
         super.onPause()
         handler.removeCallbacks(listenAgain)
-        if(listening) { recognizer?.cancel(); recognizer?.destroy(); recognizer=null; listening=false }
+        stopVoiceCapture()
         if(speaking) { tts?.stop(); speaking=false }
     }
 }

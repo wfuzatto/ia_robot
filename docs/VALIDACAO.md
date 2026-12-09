@@ -4,7 +4,8 @@
 - Rodar testes unitários e compilar Release; não medir velocidade usando APK Debug, pois o código nativo fica sem otimizações de produção.
 - Confirmar ABI arm64 e RAM física (RAM Boost não conta).
 - Instalar, iniciar sem modelo e testar olhos, toque, sono e retorno.
-- Confirmar que a escuta inicia ao abrir, descarta fala sem palavra de chamada e retoma após silêncio. **Falar** aceita frase direta; **Parar** pausa. O serviço deste Moto G06 não mantém a sessão Android segmentada; avaliar Vosk/Sherpa com `AudioRecord` contínuo para remover ciclos audíveis.
+- Confirmar que o fluxo Vosk permanece aberto por pelo menos 10 minutos, descarta conversa sem palavra de chamada, aceita palavra de chamada isolada e pedido na mesma frase, e aceita frase direta após **Falar**. **Parar** deve liberar o microfone; ligar novamente deve retomar sem recriar o modelo.
+- Confirmar no Moto G06 o uso de RAM após carregar Vosk e GGUF juntos, t/tokens durante geração e temperatura após 15 minutos de fala. O Vosk small costuma usar cerca de 300 MB em execução, além do arquivo de modelo.
 - Repetir o teste com tela apagada e após alternar de app; registrar que a versão atual pausa no fundo até existir serviço de microfone em primeiro plano.
 - Importar GGUF Qwen3.5-0.8B e Qwen3-0.6B separadamente; medir Release com a mesma pergunta. A versão 0.1.3 ativa KleidiAI, lote de prompt 128, 2 threads de geração, 4 de prompt, janela 512 e limite de saída 48 tokens; registrar as métricas antes/depois.
 - Registrar TTFT, tokens/s, memória disponível, estado térmico e temperatura da bateria após 1, 5, 15 minutos. Temperatura da bateria não é temperatura da CPU.
@@ -15,9 +16,12 @@
 - Interromper testes se houver alerta térmico do aparelho, comportamento instável ou temperatura excessiva.
 
 ## Evolução
-1. Vosk português offline com pacote local verificável e wake word/VAD.
+1. Serviço Android de microfone em primeiro plano, com notificação persistente e regras de sono/wake compatíveis com Android 14+.
 2. TTS Piper/Sherpa com fila de frases, interrupção e supressão de eco.
 3. Motor de comportamento com rotina, curiosidade e limites de iniciativa.
 4. Ampliar memória SQLite com resumo da história, fatos editáveis e recuperação semântica.
-5. Mais expressões, gestos, reconhecimento de usuários opt-in e otimização de energia.
+5. Integrar uma porta de atuadores abstrata antes de escolher hardware e protocolo de servomotores.
 6. Testes 24/48/72h antes de operação contínua.
+
+- Confirmar na barra **Humor 24h** que carinho e conversa elevam o valor, xingamentos/cutucões reduzem, mais de dez incômodos exibem Bravo e impedem resposta até carinho suficiente ou sono; após dormir e acordar, conferir 80% feliz e zero incômodos.
+- Fechar e reabrir o app durante o período de humor; confirmar que cada interação expira ao completar 24 horas sem o salvamento periódico acelerar a queda.

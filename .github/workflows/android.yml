@@ -29,6 +29,16 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           "$MANAGER" --version
           "$MANAGER" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Bundle verified offline Portuguese speech model
+        shell: bash
+        run: |
+          MODEL_ZIP="$RUNNER_TEMP/vosk-model-small-pt-0.3.zip"
+          curl -fsSL --retry 3 --connect-timeout 20 -o "$MODEL_ZIP" https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip
+          echo "6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7  $MODEL_ZIP" | sha256sum -c -
+          mkdir -p app/src/main/assets
+          unzip -q "$MODEL_ZIP" -d "$RUNNER_TEMP/vosk-model"
+          mv "$RUNNER_TEMP/vosk-model/vosk-model-small-pt-0.3" app/src/main/assets/vosk-model-pt
+          test -s app/src/main/assets/vosk-model-pt/uuid
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
