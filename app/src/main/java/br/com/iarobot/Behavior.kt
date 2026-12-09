@@ -1,0 +1,17 @@
+package br.com.iarobot
+
+enum class Expression { NORMAL, HAPPY, CURIOUS, LISTENING, THINKING, SPEAKING, SLEEP, SURPRISED, SAD }
+object Behavior {
+    fun idle(seconds: Long, facePresent: Boolean): Expression = when {
+        facePresent -> Expression.CURIOUS
+        seconds >= 45 -> Expression.SLEEP
+        else -> Expression.NORMAL
+    }
+    fun prompt(name: String, memory: String, question: String, thinkingPrefix: Boolean): String {
+        fun clean(s: String) = s.replace("<|","").replace("|>","").replace("<think>","").replace("</think>","")
+        return "<|im_start|>system\nVocê é " + clean(name).take(32) +
+            ", um robô de companhia amigável. Responda em português brasileiro, em até duas frases curtas. Não invente fatos. Não finja ver ou ouvir o que não percebeu.\nMemória declarada pelo usuário: " +
+            clean(memory).takeLast(240) + "<|im_end|>\n<|im_start|>user\n" + clean(question).take(480) +
+            "<|im_end|>\n<|im_start|>assistant\n" + if (thinkingPrefix) "<think>\n\n</think>\n\n" else ""
+    }
+}

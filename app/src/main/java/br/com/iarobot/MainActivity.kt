@@ -1,0 +1,341 @@
+package br.com.iarobot
+
+import android.Manifest
+import android.app.ActivityManager
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.os.*
+import android.speech.*
+import android.speech.tts.*
+import android.view.*
+import android.widget.*
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.*
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.core.content.ContextCompat
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.face.*
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.Executors
+import kotlin.math.roundToInt
+
+class MainActivity : ComponentActivity() {
+    companion object { private val worker = Executors.newSingleThreadExecutor() }
+    private val cameraWorker = Executors.newSingleThreadExecutor()
+    private val handler=Handler(Looper.getMainLooper())
+    private val prefs by lazy { getSharedPreferences("robot",MODE_PRIVATE) }
+    private val modelFile by lazy { File(filesDir,"model.gguf") }
+    private var brain: LocalBrain?=null
+    private lateinit var face: RobotFace
+    private lateinit var status: TextView
+    private lateinit var response: TextView
+    private lateinit var controls: LinearLayout
+    private var busy=false
+    private var ready=false
+    private var dead=false
+    private var cancelled=false
+    private var lastTouch=SystemClock.uptimeMillis()
+    private var lastFace=0L
+    private var cameraProvider: ProcessCameraProvider?=null
+    private var detector: FaceDetector?=null
+    private var cameraEnabled=false
+    private var cameraEpoch=0
+    private var recognizer: SpeechRecognizer?=null
+    private var listening=false
+    private var speaking=false
+    private var tts: TextToSpeech?=null
+    private var ttsReady=false
+    private var lastMetrics="Nenhum teste executado."
+    private var lastQuestion=""
+    private var lastAnswer=""
+    private val pickModel=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if(uri==null || busy) return@registerForActivityResult
+        busy=true; ready=false; face.expression=Expression.THINKING; status.text="Importando modelo..."
+        worker.execute {
+            val tmp=File(filesDir,"import.gguf")
+            try {
+                contentResolver.openInputStream(uri).use { input ->
+                    requireNotNull(input) { "Arquivo indisponível." }
+                    tmp.outputStream().use { output ->
+                        val buffer=ByteArray(1024*1024)
+                        var total=0L
+                        while(true) {
+                            val n=input.read(buffer); if(n<0) break
+                            total+=n
+                            require(total<=2_000_000_000L) { "Modelo maior que 2 GB; use um GGUF pequeno." }
+                            output.write(buffer,0,n)
+                        }
+                    }
+                }
+                val magic=ByteArray(4)
+                tmp.inputStream().use { require(it.read(magic)==4 && String(magic,Charsets.US_ASCII)=="GGUF") {"Arquivo não é GGUF."} }
+                val b=brain ?: LocalBrain().also { brain=it }
+                b.load(tmp)
+                check(tmp.renameTo(modelFile)) { "Não foi possível salvar o modelo." }
+                ui { ready=true; busy=false; status.text="Modelo local pronto"; face.expression=Expression.HAPPY }
+            } catch(t: Throwable) {
+                tmp.delete()
+                ui { ready=false; busy=false; status.text="Falha: "+(t.message ?: t.javaClass.simpleName); face.expression=Expression.SAD }
+            }
+        }
+    }
+    private val microphonePermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) { if(it) listen() else status.text="Microfone não autorizado" }
+    private val cameraPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) { if(it) startCamera() else status.text="Câmera não autorizada" }
+    private val ticker=object:Runnable {
+        override fun run() {
+            if(!busy && !listening && !speaking) {
+                val now=SystemClock.uptimeMillis()
+                val seen=cameraEnabled && now-lastFace<1800
+                if(now-lastTouch>2000) face.expression=Behavior.idle((now-lastTouch)/1000,seen)
+                if(!seen) { face.gazeX=0f; face.gazeY=0f }
+            }
+            handler.postDelayed(this,250)
+        }
+    }
+    private fun ui(action:()->Unit) = runOnUiThread { if(!dead) action() }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility=(View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
+        val root=FrameLayout(this)
+        root.setBackgroundColor(Color.rgb(4,8,15))
+        face=RobotFace(this)
+        root.addView(face,FrameLayout.LayoutParams(-1,-1))
+        val top=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(24),dp(12),dp(24),0) }
+        status=TextView(this).apply { text="IA ROBOT · OFFLINE"; textSize=13f; setTextColor(Color.rgb(145,170,190)) }
+        response=TextView(this).apply { textSize=16f; setTextColor(Color.WHITE); maxLines=3; gravity=Gravity.CENTER }
+        top.addView(status); top.addView(response)
+        root.addView(top,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
+        controls=LinearLayout(this).apply { gravity=Gravity.CENTER; orientation=LinearLayout.HORIZONTAL; setPadding(dp(6),0,dp(6),dp(8)) }
+        button("Falar"){listen()}
+        button("Texto"){askDialog()}
+        button("Parar"){stopCurrent()}
+        button("Modelo"){if(!busy) pickModel.launch(arrayOf("*/*"))}
+        button("Câmera"){toggleCamera()}
+        button("Ajustes"){settings()}
+        button("Dados"){diagnostics()}
+        root.addView(controls,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
+        face.setOnTouchListener { _,event ->
+            if(event.action==MotionEvent.ACTION_DOWN) {
+                lastTouch=SystemClock.uptimeMillis()
+                if(!busy && !listening && !speaking) face.expression=Expression.HAPPY
+                true
+            } else true
+        }
+        setContentView(root)
+        handler.post(ticker)
+        initTts()
+        if(modelFile.exists()) loadSavedModel() else status.text="Importe um GGUF Qwen para começar."
+    }
+    private fun dp(n:Int)=(n*resources.displayMetrics.density).roundToInt()
+    private fun button(label:String,action:()->Unit) {
+        controls.addView(Button(this).apply {
+            text=label; isAllCaps=false; textSize=12f; minWidth=0; minimumWidth=0
+            setPadding(dp(7),0,dp(7),0); setTextColor(Color.WHITE)
+            backgroundTintList=ColorStateList.valueOf(Color.rgb(25,42,57))
+            setOnClickListener { lastTouch=SystemClock.uptimeMillis(); action() }
+        },LinearLayout.LayoutParams(0,dp(44),1f).apply { setMargins(dp(2),0,dp(2),0) })
+    }
+    private fun loadSavedModel() {
+        busy=true; status.text="Carregando modelo..."
+        worker.execute {
+            try {
+                val b=brain ?: LocalBrain().also { brain=it }
+                b.load(modelFile)
+                ui { busy=false; ready=true; status.text="Modelo local pronto" }
+            } catch(t:Throwable) { ui { busy=false; ready=false; status.text="Falha ao carregar: "+t.message } }
+        }
+    }
+    private fun askDialog() {
+        if(busy) return
+        val input=EditText(this).apply { hint="Converse com o robô"; setSingleLine(false) }
+        AlertDialog.Builder(this).setTitle("Mensagem").setView(input)
+            .setNegativeButton("Cancelar",null).setPositiveButton("Enviar"){_,_->ask(input.text.toString())}.show()
+    }
+    private fun ask(question:String) {
+        val q=question.trim()
+        if(q.isEmpty() || busy) return
+        if(!ready) { status.text="Importe um modelo GGUF primeiro."; return }
+        val b=brain ?: return
+        recognizer?.cancel(); listening=false; tts?.stop(); speaking=false
+        busy=true; cancelled=false; lastTouch=SystemClock.uptimeMillis()
+        face.expression=Expression.THINKING; response.text=""; status.text="Pensando localmente..."
+        val threads=prefs.getInt("threads",4)
+        val context=(prefs.getString("memory","").orEmpty()+"\n"+lastQuestion.take(80)+" "+lastAnswer.take(100)).takeLast(240)
+        val prompt=Behavior.prompt(prefs.getString("name","Nilo").orEmpty(),context,q,prefs.getBoolean("thinkingPrefix",true))
+        b.resetCancel()
+        worker.execute {
+            try {
+                val result=b.generate(prompt,threads) { part ->
+                    ui { if(!cancelled) { response.text=part; face.expression=Expression.THINKING } }
+                }
+                ui {
+                    busy=false
+                    val rate=if(result.totalMs>result.firstMs && result.firstMs>=0)
+                        ((result.tokens-1).coerceAtLeast(0)*1000.0/(result.totalMs-result.firstMs)) else 0.0
+                    lastMetrics=String.format(Locale.US,"Tokens: %d | TTFT: %d ms | Total: %d ms | %.2f t/s",result.tokens,result.firstMs,result.totalMs,rate)
+                    if(cancelled) { status.text="Interrompido"; face.expression=Expression.NORMAL }
+                    else {
+                        val answer=result.text.substringAfterLast("</think>").trim()
+                        response.text=answer; lastQuestion=q; lastAnswer=answer
+                        status.text=lastMetrics; face.expression=Expression.HAPPY
+                        if(answer.isNotBlank()) speak(answer)
+                    }
+                }
+            } catch(t:Throwable) { ui { busy=false; status.text="Erro: "+t.message; face.expression=Expression.SAD } }
+        }
+    }
+    private fun stopCurrent() {
+        cancelled=true
+        if(busy) brain?.cancel()
+        recognizer?.cancel(); listening=false; tts?.stop(); speaking=false
+        face.expression=Expression.NORMAL
+        status.text=if(busy) "Interrompendo..." else "Pronto"
+    }
+    private fun listen() {
+        if(busy || listening) return
+        if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) { microphonePermission.launch(Manifest.permission.RECORD_AUDIO); return }
+        if(Build.VERSION.SDK_INT<31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            status.text="Reconhecimento offline indisponível. Use Texto."; return
+        }
+        tts?.stop(); speaking=false
+        try {
+            recognizer?.destroy()
+            recognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(this).apply {
+                setRecognitionListener(object:RecognitionListener {
+                    override fun onReadyForSpeech(p:Bundle?) { status.text="Ouvindo..." }
+                    override fun onBeginningOfSpeech() {}
+                    override fun onRmsChanged(v:Float) {}
+                    override fun onBufferReceived(b:ByteArray?) {}
+                    override fun onEndOfSpeech() { status.text="Transcrevendo..." }
+                    override fun onError(e:Int) { listening=false; face.expression=Expression.NORMAL; status.text="Reconhecimento local: erro "+e }
+                    override fun onResults(b:Bundle?) {
+                        listening=false; face.expression=Expression.NORMAL
+                        val q=b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                        if(q.isNullOrBlank()) status.text="Nenhuma fala reconhecida" else ask(q)
+                    }
+                    override fun onPartialResults(b:Bundle?) { response.text=b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty() }
+                    override fun onEvent(e:Int,b:Bundle?) {}
+                })
+            }
+            listening=true; face.expression=Expression.LISTENING
+            recognizer?.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE,"pt-BR")
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
+            })
+        } catch(t:Exception) { listening=false; status.text="Voz offline indisponível: "+t.message }
+    }
+    private fun initTts() {
+        tts=TextToSpeech(this) { result ->
+            if(result!=TextToSpeech.SUCCESS || dead) return@TextToSpeech
+            val engine=tts ?: return@TextToSpeech
+            val voice=engine.voices?.filter { !it.isNetworkConnectionRequired && it.locale.language=="pt" && !it.features.orEmpty().contains("notInstalled") }
+                ?.sortedByDescending { it.locale.country=="BR" }?.firstOrNull()
+            ttsReady=voice!=null && engine.setVoice(voice)==TextToSpeech.SUCCESS
+            engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
+                override fun onStart(id:String?) { ui { speaking=true; face.expression=Expression.SPEAKING } }
+                override fun onDone(id:String?) { ui { speaking=false; face.expression=Expression.NORMAL } }
+                @Deprecated("Deprecated in Java") override fun onError(id:String?) { ui { speaking=false; face.expression=Expression.NORMAL } }
+            })
+        }
+    }
+    private fun speak(text:String) {
+        if(!ttsReady) { status.append(" · voz local não instalada"); return }
+        speaking=true
+        if(tts?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"reply")!=TextToSpeech.SUCCESS) speaking=false
+    }
+    private fun toggleCamera() {
+        if(cameraEnabled) { stopCamera(); status.text="Câmera desligada"; return }
+        if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED) cameraPermission.launch(Manifest.permission.CAMERA)
+        else startCamera()
+    }
+    private fun startCamera() {
+        if(cameraEnabled) return
+        cameraEnabled=true
+        val epoch=++cameraEpoch
+        val future=ProcessCameraProvider.getInstance(this)
+        future.addListener({
+            if(dead || !cameraEnabled || epoch!=cameraEpoch) return@addListener
+            try {
+                cameraProvider=future.get()
+                val localDetector=FaceDetection.getClient(FaceDetectorOptions.Builder()
+                    .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST).build())
+                detector=localDetector
+                val analysis=ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .setTargetResolution(android.util.Size(320,240)).build()
+                var lastFrame=0L
+                analysis.setAnalyzer(cameraWorker) { proxy ->
+                    val now=SystemClock.uptimeMillis()
+                    if(now-lastFrame<350) { proxy.close(); return@setAnalyzer }
+                    lastFrame=now
+                    analyzeFace(proxy,localDetector,epoch)
+                }
+                cameraProvider?.bindToLifecycle(this,CameraSelector.DEFAULT_FRONT_CAMERA,analysis)
+                status.text="Câmera local ligada"
+            } catch(t:Throwable) { stopCamera(); status.text="Câmera indisponível: "+t.message }
+        },ContextCompat.getMainExecutor(this))
+    }
+    @androidx.annotation.OptIn(ExperimentalGetImage::class)
+    private fun analyzeFace(proxy:ImageProxy, localDetector:FaceDetector, epoch:Int) {
+        val media=proxy.image
+        if(media==null) { proxy.close(); return }
+        val rotation=proxy.imageInfo.rotationDegrees
+        val w=if(rotation%180==0) proxy.width else proxy.height
+        val h=if(rotation%180==0) proxy.height else proxy.width
+        try {
+            localDetector.process(InputImage.fromMediaImage(media,rotation))
+                .addOnSuccessListener { faces ->
+                    val found=faces.maxByOrNull { it.boundingBox.width()*it.boundingBox.height() }
+                    if(found!=null) ui {
+                        if(cameraEnabled && epoch==cameraEpoch) {
+                            lastFace=SystemClock.uptimeMillis()
+                            face.gazeX=(1f-2f*found.boundingBox.exactCenterX()/w).coerceIn(-1f,1f)
+                            face.gazeY=(2f*found.boundingBox.exactCenterY()/h-1f).coerceIn(-1f,1f)
+                        }
+                    }
+                }.addOnCompleteListener { proxy.close() }
+        } catch(_:Throwable) { proxy.close() }
+    }
+    private fun stopCamera() {
+        cameraEnabled=false; cameraEpoch++; lastFace=0L
+        cameraProvider?.unbindAll(); detector?.close(); detector=null
+        face.gazeX=0f; face.gazeY=0f
+    }
+    private fun settings() {
+        if(busy) return
+        val layout=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),0,dp(20),0) }
+        val name=EditText(this).apply { hint="Nome do robô"; setText(prefs.getString("name","Nilo")) }
+        val memory=EditText(this).apply { hint="Memória declarada (nome, preferências)"; setText(prefs.getString("memory","")); maxLines=3 }
+        val threads=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf(2,4,6,8)); setSelection(listOf(2,4,6,8).indexOf(prefs.getInt("threads",4)).coerceAtLeast(0)) }
+        val prefix=CheckBox(this).apply { text="Desativar pensamento Qwen3/3.5"; isChecked=prefs.getBoolean("thinkingPrefix",true) }
+        layout.addView(name);layout.addView(memory);layout.addView(TextView(this).apply { text="Threads CPU" });layout.addView(threads);layout.addView(prefix)
+        AlertDialog.Builder(this).setTitle("Configuração local").setView(layout)
+            .setNegativeButton("Cancelar",null).setNeutralButton("Limpar memória"){_,_->prefs.edit().remove("memory").apply(); lastQuestion="";lastAnswer=""}
+            .setPositiveButton("Salvar"){_,_->prefs.edit().putString("name",name.text.toString().take(32)).putString("memory",memory.text.toString().take(240)).putInt("threads",threads.selectedItem as Int).putBoolean("thinkingPrefix",prefix.isChecked).apply()}.show()
+    }
+    private fun diagnostics() {
+        val info=ActivityManager.MemoryInfo()
+        (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(info)
+        val battery=registerReceiver(null,android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val temp=(battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,0) ?: 0)/10.0
+        val thermal=if(Build.VERSION.SDK_INT>=29) (getSystemService(POWER_SERVICE) as PowerManager).currentThermalStatus.toString() else "n/d"
+        val details="ABI: "+Build.SUPPORTED_ABIS.joinToString()+ "\nRAM disponível: "+info.availMem/1048576+" MB\nRAM total: "+info.totalMem/1048576+" MB\nModelo: "+modelFile.length()/1048576+" MB\nTemperatura bateria: "+temp+" °C\nEstado térmico Android: "+thermal+"\nVoz local: "+ttsReady+"\n"+lastMetrics
+        AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(details)
+            .setNeutralButton("Benchmark"){_,_->ask("Diga em duas frases o que é um robô de companhia.")}.setPositiveButton("Fechar",null).show()
+    }
+    override fun onPause() { super.onPause(); if(listening || speaking) stopCurrent() }
+    override fun onDestroy() {
+        dead=true; handler.removeCallbacksAndMessages(null); stopCamera()
+        recognizer?.destroy(); tts?.stop(); tts?.shutdown(); brain?.cancel()
+        worker.execute { brain?.close() }; cameraWorker.shutdown()
+        super.onDestroy()
+    }
+}
