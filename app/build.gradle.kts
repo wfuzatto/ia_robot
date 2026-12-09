@@ -7,8 +7,9 @@ android {
         applicationId = "br.com.iarobot"
         minSdk = 28
         targetSdk = 35
-        versionCode = 23
-        versionName = "0.1.22"
+        versionCode = 24
+        versionName = "0.1.23"
+        manifestPlaceholders["applicationLabel"] = "IA Robot"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_shared") } }
     }
@@ -16,6 +17,13 @@ android {
         getByName("release") {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("debug") // Test build only; production needs a private signing key.
+        }
+        create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Teste"
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }

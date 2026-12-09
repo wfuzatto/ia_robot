@@ -1,6 +1,6 @@
 # IA Robot — Android offline
 
-Protótipo v0.1.22 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robôs de companhia, sem atuadores externos. **Ainda não é uma versão final validada em uso prolongado.**
+Protótipo v0.1.23 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robôs de companhia, sem atuadores externos. **Ainda não é uma versão final validada em uso prolongado.**
 
 ## Compilar
 - Android Studio com JDK 17, SDK 35, NDK 27.2.12479018 e CMake 3.22.1.
@@ -8,7 +8,7 @@ Protótipo v0.1.22 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em rob�
 - Use **Release** para medir velocidade. O APK Debug deixa a inferência C++ sem otimizações de produção.
 - Abra a raiz no Android Studio e sincronize. A primeira compilação baixa dependências e o código llama.cpp fixado por SHA.
 - APK: `app/build/outputs/apk/release/app-release.apk`.
-- GitHub Actions: workflow Android CI produz artefato ZIP contendo o APK Release.
+- GitHub Actions: workflow Android CI produz APKs Release e Preview. O Preview usa o identificador `br.com.iarobot.preview` e pode ser instalado ao lado da versão normal sem remover seus dados; preferências e modelo importado são separados.
 - A instalação exige Android com ABI arm64-v8a. Confirme com `adb shell getprop ro.product.cpu.abilist`.
 
 ## Primeiro uso
