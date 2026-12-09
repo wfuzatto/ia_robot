@@ -70,7 +70,9 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
 
     @Synchronized fun pause() {
         requested = false
-        speech?.setPause(true)
+        // SpeechService.setPause() only stops decoding; its AudioRecord keeps capturing.
+        // Release the stream for inference and sleep while retaining the loaded Vosk model.
+        releaseCapture()
     }
 
     @Synchronized fun resume() {
