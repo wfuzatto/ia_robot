@@ -88,8 +88,9 @@ class CompanionState(
         if (sleeping) return FeelingView(Feeling.SLEEPING, 100, false)
         if (now >= expiresAt && feeling != Feeling.CALM) feeling = Feeling.CALM
         if (feeling == Feeling.CALM) {
-            val socialStress = (((System.currentTimeMillis() - lastConversationWall - 60_000L)
-                .coerceAtLeast(0L) / 1_800L).toInt()).coerceIn(0, 100)
+            val minutesWithoutChat = ((System.currentTimeMillis() - lastConversationWall - 30 * 60_000L)
+                .coerceAtLeast(0L) / 60_000L).toInt()
+            val socialStress = minutesWithoutChat.coerceIn(0, 100)
             if (socialStress >= 70) return FeelingView(Feeling.STRESSED, socialStress, false)
             return FeelingView(Feeling.CALM, socialStress, false)
         }
