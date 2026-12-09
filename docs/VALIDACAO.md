@@ -27,9 +27,10 @@
 5. Integrar uma porta de atuadores abstrata antes de escolher hardware e protocolo de servomotores.
 6. Testes 24/48/72h antes de operação contínua.
 
-- Confirmar na barra **Humor 24h** que carinho e conversa elevam o valor, xingamentos/cutucões reduzem, mais de dez incômodos exibem Bravo e impedem resposta até carinho suficiente ou sono; após dormir e acordar, conferir 80% feliz e zero incômodos.
+- Confirmar na barra **Humor 24h** que carinho e conversa elevam o valor e xingamentos/cutucões reduzem; acima de dez incômodos, conferir que o Nilo continua reconhecendo a chamada e responde rabugento. Aos quinze, deve se esconder por dez segundos e reaparecer sem parar a escuta. Após dormir e acordar, conferir 80% feliz e zero incômodos.
+- Inclinar o celular além de aproximadamente 34° para os lados: o rosto deve escorregar na direção da inclinação e emitir um gritinho curto. Ao voltar para a posição normal, o rosto não deve repetir a animação até nova inclinação.
 - Fazer carinho, cutucar um olho e acordar o Nilo; confirmar que as falas de reação somem após 10 segundos e que uma resposta nova não seja apagada pelo temporizador anterior.
 - Fechar e reabrir o app durante o período de humor; confirmar que cada interação expira ao completar 24 horas sem o salvamento periódico acelerar a queda.
-- Confirmar que as respostas locais ficam mais animadas com humor alto e mais rabugentas com humor baixo, inclusive na notificação.
+- Confirmar que o estilo da resposta local fica animado com humor diário alto e rabugento com humor baixo, também quando a resposta chega pela notificação.
 - Contar nome, cidade, trabalho, preferência ou animal de estimação em frases explícitas; após fechar e abrir o app, pedir ao Nilo para lembrar. Confirmar que o histórico é usado offline e que **Apagar histórico de conversas** remove conversas e fatos aprendidos.
 - Sem importar GGUF, ensinar “quando eu disser banana, responda macaco”; confirmar o reconhecimento verbal de aprendizado e que “banana” produz “macaco” localmente, após reabrir o app e também pela chamada em segundo plano. Confirmar que **Apagar histórico de conversas** remove o bordão.

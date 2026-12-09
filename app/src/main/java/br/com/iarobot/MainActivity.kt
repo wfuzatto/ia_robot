@@ -11,6 +11,8 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.*
 import android.speech.*
 import android.speech.tts.*
@@ -78,6 +80,11 @@ class MainActivity : ComponentActivity() {
     private var sleeping=false
     private var awakeOverrideUntil=0L
     private var lastAcceleration=0f
+    private var tiltArmed=true
+    private var lastSlipAt=0L
+    private var annoyanceHideTriggered=false
+    private var hideFaceUntil=0L
+    private var slipTone:ToneGenerator?=null
     private var hasMess=false
     private var nextMessAt=0L
     private var lastShakeAt=0L
@@ -92,6 +99,16 @@ class MainActivity : ComponentActivity() {
                 val magnitude=sqrt(event.values[0]*event.values[0]+event.values[1]*event.values[1]+event.values[2]*event.values[2])
                 val movement=if(lastAcceleration==0f) 0f else abs(magnitude-lastAcceleration)
                 lastAcceleration=magnitude
+                val horizontalGravity=when(windowManager.defaultDisplay.rotation) {
+                    android.view.Surface.ROTATION_90 -> -event.values[1]
+                    android.view.Surface.ROTATION_270 -> event.values[1]
+                    else -> event.values[0]
+                }
+                if(abs(horizontalGravity)<3.5f) tiltArmed=true
+                if(tiltArmed && abs(horizontalGravity)>5.5f && now-lastSlipAt>1_800L) {
+                    tiltArmed=false; lastSlipAt=now
+                    if(!sleeping && !busy) reactToSlip(if(horizontalGravity<0f) -1f else 1f)
+                }
                 if(movement>6.0f && now-lastShakeAt>1200L) {
                     lastShakeAt=now
                     if(sleeping) wakeFromSensor("Ei! Senti um chacoalhão")
@@ -192,6 +209,19 @@ class MainActivity : ComponentActivity() {
             emotionBar.progressTintList=ColorStateList.valueOf(emotionColor)
             val wallNow=System.currentTimeMillis()
             val dailyMood=companion.dailyView(wallNow)
+            if(dailyMood.annoyances<15) annoyanceHideTriggered=false
+            if(dailyMood.annoyances>=15 && !annoyanceHideTriggered) {
+                annoyanceHideTriggered=true
+                hideFaceUntil=now+10_000L
+                showTransientReaction("Chega! Vou me esconder um pouquinho.")
+                status.text="Nilo se escondeu por 10 segundos · ainda estou ouvindo"
+                if(ttsReady && !busy) speak("Ih, vou me esconder!") else playSlipSqueak()
+            }
+            if(hideFaceUntil>0L && now>=hideFaceUntil) {
+                hideFaceUntil=0L
+                if(status.text.startsWith("Nilo se escondeu")) status.text="Escutando — chame "+prefs.getString("name","Nilo")
+            }
+            face.hidden=now<hideFaceUntil
             dailyMoodLabel.text="Humor 24h · ${dailyMood.label} · ${dailyMood.score}% · incômodos ${dailyMood.annoyances}"
             dailyMoodBar.progress=dailyMood.score
             val dailyColor=when {
@@ -233,7 +263,7 @@ class MainActivity : ComponentActivity() {
         response.text=text
         val reset=Runnable {
             if(reactionMessageGeneration==generation && response.text.toString()==text) {
-                setResponse("")
+                response.text=""
                 reactionMessageReset=null
                 reactionMessageGeneration++
             }
@@ -591,6 +621,18 @@ class MainActivity : ComponentActivity() {
         status.text="Tamagotchi: tudo limpo"
         speak(response.text.toString())
     }
+    private fun reactToSlip(direction:Float) {
+        face.slip(direction)
+        showTransientReaction("Uiii! Escorreguei pro lado!")
+        status.text="Uiii! Senti o celular virar."
+        if(ttsReady && !speaking) speak("Uiii!") else playSlipSqueak()
+    }
+    private fun playSlipSqueak() {
+        runCatching {
+            val tone=slipTone ?: ToneGenerator(AudioManager.STREAM_MUSIC,65).also { slipTone=it }
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP2,160)
+        }
+    }
     private fun settings() {
         if(busy) return
         val layout=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),0,dp(20),0) }
@@ -672,6 +714,7 @@ class MainActivity : ComponentActivity() {
         sensorManager.unregisterListener(sensorListener)
         if(voiceReceiverRegistered) { unregisterReceiver(voiceReceiver); voiceReceiverRegistered=false }
         tts?.stop(); tts?.shutdown()
+        slipTone?.release(); slipTone=null
         cameraWorker.shutdown(); localMemory.close()
         super.onDestroy()
     }

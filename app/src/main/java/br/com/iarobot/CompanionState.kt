@@ -14,7 +14,7 @@ enum class Feeling(val label: String, val expression: Expression) {
 
 data class FeelingView(val feeling: Feeling, val intensity: Int, val ignores: Boolean)
 data class DailyMoodView(val score: Int, val annoyances: Int, val label: String) {
-    /** A compact personality hint lets persistent mood affect replies without changing the model. */
+    /** A compact personality hint lets the persistent mood affect replies without changing the model. */
     val personalityHint: String
         get() = when {
             annoyances > 10 -> "Você está bravo e desconfiado; se responder, seja bem curto e rabugento, sem insultar a pessoa."
@@ -94,7 +94,9 @@ class CompanionState(
 
     fun ignores(now: Long): Boolean {
         val shortTermAnger = feeling == Feeling.ANGRY && now < expiresAt
-        return shortTermAnger || dailyView(wallClock()).annoyances > 10
+        // Persistent daily grumpiness changes the reply's tone, but must never
+        // make the companion appear to have a dead microphone for hours.
+        return shortTermAnger
     }
 
     fun view(now: Long, sleeping: Boolean): FeelingView {

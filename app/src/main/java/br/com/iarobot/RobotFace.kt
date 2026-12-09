@@ -10,6 +10,12 @@ import kotlin.random.Random
 class RobotFace(context: Context): View(context) {
     var expression = Expression.NORMAL
     var hasMess = false
+    var hidden = false
+        set(value) {
+            if(field==value) return
+            field=value
+            postInvalidateOnAnimation()
+        }
     var gazeX = 0f
     var gazeY = 0f
     private var smoothX=0f
@@ -19,11 +25,14 @@ class RobotFace(context: Context): View(context) {
     private var blinkUntil=0L
     private var pokedEye=-1
     private var pokeUntil=0L
+    private var slipUntil=0L
+    private var slipDirection=1f
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
         c.drawColor(Color.rgb(4,8,15))
         val now=SystemClock.uptimeMillis()
+        if(hidden) return
         if(now>nextBlink) { blinkUntil=now+150; nextBlink=now+Random.nextLong(2500,6000) }
         val goal=if(now<blinkUntil || expression==Expression.SLEEP) 0.08f else 1f
         open+=(goal-open)*0.35f
@@ -39,6 +48,13 @@ class RobotFace(context: Context): View(context) {
             Expression.SAD -> Color.rgb(120,155,220)
             Expression.ANGRY -> Color.rgb(255,75,86)
             else -> Color.rgb(104,230,255)
+        }
+        c.save()
+        if(now<slipUntil) {
+            val progress=1f-(slipUntil-now)/900f
+            val wobble=sin(progress*PI*3.0).toFloat()
+            c.translate(slipDirection*width*0.18f*sin(progress*PI).toFloat(),height*0.025f*abs(wobble))
+            c.rotate(slipDirection*12f*wobble,width/2f,height/2f)
         }
         for(i in 0..1) {
             val x=width*(if(i==0) 0.34f else 0.66f)+smoothX*size*0.33f
@@ -83,6 +99,7 @@ class RobotFace(context: Context): View(context) {
                 c.drawRoundRect(x-size*0.025f,height*0.83f-h,x+size*0.025f,height*0.83f+h,8f,8f,paint)
             }
         }
+        c.restore()
         postInvalidateOnAnimation()
     }
 
@@ -94,6 +111,12 @@ class RobotFace(context: Context): View(context) {
     }
 
     fun pokeEye(index:Int) { pokedEye=index; pokeUntil=SystemClock.uptimeMillis()+700 }
+
+    fun slip(direction:Float) {
+        slipDirection=if(direction<0f) -1f else 1f
+        slipUntil=SystemClock.uptimeMillis()+900L
+        invalidate()
+    }
 
     fun hitMess(x:Float,y:Float)=hasMess && abs(x-width*0.50f)<width*0.09f && abs(y-height*0.75f)<height*0.09f
 

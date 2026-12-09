@@ -23,12 +23,12 @@ class CompanionStateTest {
         assertEquals(30, restored.dailyView(wall).score)
     }
 
-    @Test fun moreThanTenAnnoyancesMakesNiloAngryUntilAffectionAndSleepCanResetHim() {
+    @Test fun moreThanTenAnnoyancesChangesDailyMoodWithoutDisablingListening() {
         var wall = 10_000L
         val state = CompanionState(0, initialDailyMood = 50, initialMoodUpdatedAt = wall,
             initialLastConversationAt = wall, wallClock = { wall })
         repeat(11) { index -> state.insult(index * 11_000L) }
-        assertTrue(state.ignores(11 * 11_000L))
+        assertFalse(state.ignores(11 * 11_000L))
         assertEquals("Bravo", state.dailyView(wall).label)
         assertTrue(state.dailyView(wall).score <= 15)
 
