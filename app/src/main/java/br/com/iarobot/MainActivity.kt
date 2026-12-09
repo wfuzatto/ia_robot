@@ -434,13 +434,13 @@ class MainActivity : ComponentActivity() {
             status.text="Bravo · respiro e já volto"
             speak(response.text.toString()); return
         }
+        Behavior.quickReply(q)?.let { quickAnswer ->
+            companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
+            localMemory.remember(q, quickAnswer)
+            setResponse(quickAnswer); status.text="Resposta rápida offline · sem esperar o GGUF"
+            face.expression=Expression.HAPPY; speak(quickAnswer); return
+        }
         if(!ready) {
-            Behavior.quickReply(q)?.let { quickAnswer ->
-                companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
-                localMemory.remember(q, quickAnswer)
-                setResponse(quickAnswer); status.text="Resposta rápida offline · sem esperar o GGUF"
-                face.expression=Expression.HAPPY; speak(quickAnswer); return
-            }
             if(modelFile.isFile) {
                 if(pendingQuestion==null) pendingQuestion=q
                 if(!loadingModel) loadSavedModel()

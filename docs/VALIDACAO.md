@@ -64,3 +64,10 @@
 - Ao recuperar uma história longa, o trecho incluído no prompt é centrado nas palavras relacionadas à pergunta. Isso mantém o prompt leve sem descartar os detalhes posteriores ao começo da história.
 - Contar uma lembrança com o detalhe importante no fim, fechar/reabrir o app e perguntar sobre esse detalhe. Confirmar resposta baseada na lembrança e remoção total pelo comando de apagar histórico.
 
+## Respostas instantâneas — Preview 0.1.38
+- Pedidos de piada usam o catálogo offline mesmo depois que o GGUF está pronto; confirmar que não aparece o estado “Pensando localmente”.
+
+## Assinatura para atualizações
+- Os logs dos builds GitHub Actions #46, #50 e #51 mostram os campos da chave de assinatura vazios. O fallback de debug assina cada APK com uma chave temporária do runner; uma instalação de outro build pode ser recusada pelo Android.
+- Antes de guardar novos dados no pacote `br.com.iarobot.previewsafe`, configurar os quatro secrets `IA_ROBOT_RELEASE_KEYSTORE_BASE64`, `IA_ROBOT_RELEASE_STORE_PASSWORD`, `IA_ROBOT_RELEASE_KEY_ALIAS` e `IA_ROBOT_RELEASE_KEY_PASSWORD` com uma chave permanente. Não registrar nem imprimir os valores nos logs.
+
