@@ -13,6 +13,7 @@ import org.vosk.android.StorageService
 /** A single local AudioRecord stream; unlike Android SpeechRecognizer, silence never ends it. */
 class ContinuousVoice(context: Context, private val listener: Listener) {
     interface Listener {
+        fun onLoading()
         fun onReady()
         fun onText(text: String)
         fun onError(error: String)
@@ -45,7 +46,7 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
             return
         }
         preparing = true
-        main.post { listener.onError("Preparando reconhecimento de voz local…") }
+        main.post { listener.onLoading() }
         StorageService.unpack(
             appContext,
             MODEL_ASSET,
@@ -61,7 +62,7 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
                 }
             },
             { error ->
-                synchronized(this) { preparing = false }
+                synchronized(this) { preparing = false; requested = false }
                 main.post { listener.onError("Não consegui preparar o ouvido local: ${error.message ?: "erro de leitura"}") }
             }
         )

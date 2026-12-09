@@ -347,6 +347,9 @@ class MainActivity : ComponentActivity() {
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) { microphonePermission.launch(Manifest.permission.RECORD_AUDIO); return }
         if(useContinuousVoice) {
             val engine=continuousVoice ?: ContinuousVoice(this,object:ContinuousVoice.Listener {
+                override fun onLoading() = ui {
+                    status.text="Preparando reconhecimento de voz local..."
+                }
                 override fun onReady() = ui {
                     if(voiceEnabled && resumed && !busy && !sleeping) {
                         listening=true; face.expression=Expression.LISTENING
