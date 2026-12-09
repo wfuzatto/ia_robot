@@ -161,7 +161,8 @@ class MainActivity : ComponentActivity() {
                 LocalBrainRuntime.load(modelFile, forceReload=true)
                 ui {
                     ready=true; busy=false; loadingModel=false
-                    status.text="Modelo local pronto"; face.expression=Expression.HAPPY
+                    status.text=if(listening) "Escutando — chame "+prefs.getString("name","Nilo") else "Modelo pronto · iniciando escuta"
+                    face.expression=Expression.HAPPY
                     val pending=pendingQuestion; pendingQuestion=null
                     if(pending!=null) ask(pending) else scheduleListen(500)
                 }
@@ -384,9 +385,12 @@ class MainActivity : ComponentActivity() {
             try {
                 LocalBrainRuntime.load(modelFile)
                 ui {
-                    busy=false; loadingModel=false; allowVoiceWhileLoading=false; ready=true; status.text="Modelo local pronto"
+                    busy=false; loadingModel=false; allowVoiceWhileLoading=false; ready=true
                     val pending=pendingQuestion; pendingQuestion=null
-                    if(pending!=null) ask(pending) else scheduleListen(500)
+                    if(pending!=null) ask(pending) else {
+                        status.text=if(listening) "Escutando — chame "+prefs.getString("name","Nilo") else "Modelo pronto · iniciando escuta"
+                        scheduleListen(500)
+                    }
                 }
             } catch(t:Throwable) {
                 ui {
