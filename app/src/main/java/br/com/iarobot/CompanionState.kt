@@ -1,6 +1,7 @@
 package br.com.iarobot
 
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 enum class Feeling(val label: String, val expression: Expression) {
     CALM("Tranquilo", Expression.NORMAL),
@@ -100,7 +101,7 @@ class CompanionState(
 
     fun dailyView(now: Long = System.currentTimeMillis()): DailyMoodView {
         val mood = calculateMood(now)
-        val score = mood.first.toInt().coerceIn(0, 100)
+        val score = mood.first.roundToInt().coerceIn(0, 100)
         val annoyanceCount = ceil(mood.second).toInt().coerceAtLeast(0)
         val label = when {
             mood.second > 10.0 -> "Bravo"
@@ -117,7 +118,7 @@ class CompanionState(
         discardExpired(now)
         val mood = calculateMood(now)
         return DailyMoodSnapshot(
-            mood.first.toInt().coerceIn(0, 100),
+            mood.first.roundToInt().coerceIn(0, 100),
             ceil(mood.second).toInt().coerceAtLeast(0),
             now,
             encode(events),
