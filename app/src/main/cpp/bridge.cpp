@@ -24,7 +24,7 @@ extern "C" JNIEXPORT void JNICALL Java_br_com_iarobot_LocalBrain_loadNative(JNIE
     if (model) { llama_model_free(model); model = nullptr; }
     auto params = llama_model_default_params();
     params.n_gpu_layers = 0;
-    params.use_mmap = true;
+    params.load_mode = LLAMA_LOAD_MODE_MMAP;
     model = llama_model_load_from_file(bytes(env,path).c_str(), params);
     if (!model) fail(env, "Não foi possível carregar o GGUF.");
 }
