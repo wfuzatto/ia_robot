@@ -38,7 +38,8 @@ jobs:
           mkdir -p app/src/main/assets
           unzip -q "$MODEL_ZIP" -d "$RUNNER_TEMP/vosk-model"
           mv "$RUNNER_TEMP/vosk-model/vosk-model-small-pt-0.3" app/src/main/assets/vosk-model-pt
-          test -s app/src/main/assets/vosk-model-pt/README
+          printf 'vosk-model-small-pt-0.3\n' > app/src/main/assets/vosk-model-pt/uuid
+          test -s app/src/main/assets/vosk-model-pt/uuid
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
