@@ -39,6 +39,7 @@
 ## Resultado de campo — Preview 0.1.34 (2026-12-09)
 - GitHub Actions runs #42 (v0.1.33), #44 (v0.1.34) e #46 (v0.1.35) concluíram `:app:testDebugUnitTest`, `:app:assembleRelease` e `:app:assemblePreview` com sucesso.
 - O APK Preview v0.1.34 foi instalado no Moto G06 e o GGUF de 461 MB foi reimportado de Downloads; o pacote estável `br.com.iarobot` não foi alterado.
+- GitHub Actions run #46 concluiu `:app:testDebugUnitTest`, `:app:assembleRelease` e `:app:assemblePreview` para o código v0.1.35. Seu Preview e seu Release compartilham o mesmo certificado estável; o Preview 0.1.34 instalado usa certificado temporário, então requer uma reinstalação única. O APK 0.1.35 foi preparado, mas aguarda o desbloqueio físico do telefone para reinstalar e reimportar o GGUF.
 - Moto G06 conectado por ADB; ABI arm64-v8a, RAM total 3.731 MB. Após instalar o Preview e importar novamente o Qwen3-0.6B Q4_K_M, o diagnóstico mostrou o modelo GGUF com 461 MB, Vosk pronto, captura ativa, 1.547 MB de RAM disponíveis, bateria a 32 °C e estado térmico 0.
 - Resposta local de texto para “Diga oi em cinco palavras”: “Oi! 🐱🐾”, 6 tokens, TTFT 6.756 ms, total 7.446 ms e 7,25 tokens/s. Amostra curta; não representa desempenho sustentado.
 - Benchmark interno repetido no aparelho: 16 tokens, TTFT 8.604 ms, total 10.494 ms e 7,94 tokens/s; exibiu uma resposta e voltou à tela do robô. Confirma que o GGUF responde quando acionado por texto, mas não valida o microfone.
