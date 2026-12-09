@@ -3,6 +3,29 @@ package br.com.iarobot
 import java.io.ByteArrayOutputStream
 import java.io.File
 import android.os.SystemClock
+import java.util.concurrent.Executors
+
+/** One JNI-backed model and one inference queue shared by the screen and the voice service. */
+object LocalBrainRuntime {
+    val worker = Executors.newSingleThreadExecutor()
+    val brain: LocalBrain by lazy { LocalBrain() }
+    @Volatile private var loadedPath: String? = null
+
+    @Synchronized fun load(file: File, forceReload: Boolean = false) {
+        val path = file.canonicalPath
+        if (!forceReload && loadedPath == path) return
+        loadedPath = null
+        brain.load(file)
+        loadedPath = path
+    }
+
+    fun isLoaded(file: File): Boolean = loadedPath == runCatching { file.canonicalPath }.getOrNull()
+
+    @Synchronized fun close() {
+        if (loadedPath != null) brain.close()
+        loadedPath = null
+    }
+}
 
 class LocalBrain {
     companion object { init { System.loadLibrary("iarobot") } }

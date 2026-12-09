@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 class MainActivity : ComponentActivity() {
-    companion object { private val worker = Executors.newSingleThreadExecutor() }
+    companion object { private val worker = LocalBrainRuntime.worker }
     private val cameraWorker = Executors.newSingleThreadExecutor()
     private val handler=Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("robot",MODE_PRIVATE) }
@@ -49,7 +49,6 @@ class MainActivity : ComponentActivity() {
     }
     private val sensorManager by lazy { getSystemService(SENSOR_SERVICE) as SensorManager }
     private val modelFile by lazy { File(filesDir,"model.gguf") }
-    private var brain: LocalBrain?=null
     private lateinit var face: RobotFace
     private lateinit var status: TextView
     private lateinit var response: TextView
@@ -130,9 +129,9 @@ class MainActivity : ComponentActivity() {
                 }
                 val magic=ByteArray(4)
                 tmp.inputStream().use { require(it.read(magic)==4 && String(magic,Charsets.US_ASCII)=="GGUF") {"Arquivo não é GGUF."} }
-                val b=brain ?: LocalBrain().also { brain=it }
-                b.load(tmp)
+                if(modelFile.exists()) modelFile.delete()
                 check(tmp.renameTo(modelFile)) { "Não foi possível salvar o modelo." }
+                LocalBrainRuntime.load(modelFile, forceReload=true)
                 ui { ready=true; busy=false; status.text="Modelo local pronto"; face.expression=Expression.HAPPY; scheduleListen(500) }
             } catch(t: Throwable) {
                 tmp.delete()
@@ -153,6 +152,11 @@ class MainActivity : ComponentActivity() {
                 VoiceForegroundService.ACTION_TEXT -> {
                     val text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
                     if(voiceEnabled && resumed && !busy && !speaking && !sleeping) processRecognizedSpeech(text)
+                }
+                VoiceForegroundService.ACTION_BACKGROUND_ANSWER -> {
+                    response.text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
+                    status.text="Resposta local · ${lastMetrics}"
+                    face.expression=Expression.HAPPY
                 }
                 VoiceForegroundService.ACTION_ERROR -> {
                     listening=false; face.expression=Expression.NORMAL
@@ -293,8 +297,7 @@ class MainActivity : ComponentActivity() {
         pauseVoiceForResponse()
         worker.execute {
             try {
-                val b=brain ?: LocalBrain().also { brain=it }
-                b.load(modelFile)
+                LocalBrainRuntime.load(modelFile)
                 ui { busy=false; ready=true; status.text="Modelo local pronto"; scheduleListen(500) }
             } catch(t:Throwable) { ui { busy=false; ready=false; status.text="Falha ao carregar: "+t.message; scheduleListen() } }
         }
@@ -320,7 +323,7 @@ class MainActivity : ComponentActivity() {
             speak(response.text.toString()); return
         }
         if(!ready) { status.text="Importe um modelo GGUF primeiro."; return }
-        val b=brain ?: return
+        val b=LocalBrainRuntime.brain
         companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
         if(cameraEnabled) { resumeCameraAfterInference=true; stopCamera() }
         pauseVoiceForResponse(); tts?.stop(); speaking=false
@@ -355,7 +358,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun stopCurrent() {
         cancelled=true
-        if(busy) brain?.cancel()
+        if(busy) LocalBrainRuntime.brain.cancel()
         voiceEnabled=false
         handler.removeCallbacks(listenAgain)
         VoiceForegroundService.send(this,VoiceForegroundService.ACTION_STOP)
@@ -589,12 +592,20 @@ class MainActivity : ComponentActivity() {
             val filter=android.content.IntentFilter().apply {
                 addAction(VoiceForegroundService.ACTION_READY); addAction(VoiceForegroundService.ACTION_TEXT)
                 addAction(VoiceForegroundService.ACTION_ERROR); addAction(VoiceForegroundService.ACTION_STOPPED)
+                addAction(VoiceForegroundService.ACTION_BACKGROUND_ANSWER)
             }
             ContextCompat.registerReceiver(this,voiceReceiver,filter,ContextCompat.RECEIVER_NOT_EXPORTED)
             voiceReceiverRegistered=true
         }
         sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sensorManager.registerListener(sensorListener,it,SensorManager.SENSOR_DELAY_NORMAL) }
         sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensorManager.registerListener(sensorListener,it,SensorManager.SENSOR_DELAY_NORMAL) }
+        val answer=prefs.getString(VoiceForegroundService.KEY_PENDING_ANSWER,null)
+        if(answer!=null) {
+            response.text=answer
+            status.text="Resposta local · Nilo respondeu enquanto você não estava aqui"
+            face.expression=Expression.HAPPY
+            prefs.edit().remove(VoiceForegroundService.KEY_PENDING_ANSWER).apply()
+        }
         val pending=prefs.getString(VoiceForegroundService.KEY_PENDING_COMMAND,null)
         if(pending!=null) {
             prefs.edit().remove(VoiceForegroundService.KEY_PENDING_COMMAND).apply()
@@ -606,8 +617,8 @@ class MainActivity : ComponentActivity() {
         dead=true; voiceEnabled=false; handler.removeCallbacksAndMessages(null); stopCamera()
         sensorManager.unregisterListener(sensorListener)
         if(voiceReceiverRegistered) { unregisterReceiver(voiceReceiver); voiceReceiverRegistered=false }
-        tts?.stop(); tts?.shutdown(); brain?.cancel()
-        worker.execute { brain?.close() }; cameraWorker.shutdown(); localMemory.close()
+        tts?.stop(); tts?.shutdown()
+        cameraWorker.shutdown(); localMemory.close()
         super.onDestroy()
     }
     override fun onPause() {
