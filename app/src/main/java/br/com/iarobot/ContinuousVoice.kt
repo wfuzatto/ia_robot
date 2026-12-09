@@ -27,6 +27,8 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
     private var preparing = false
     private var requested = false
     private var closed = false
+    private val captureGeneration = VoiceCaptureGeneration()
+    private var activeCaptureGeneration = 0L
 
     val isModelLoaded: Boolean get() = model != null
     val isCapturing: Boolean get() = speech != null && requested
@@ -35,8 +37,9 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
         if (closed) return
         requested = true
         speech?.let {
+            val generation = activeCaptureGeneration
             it.setPause(false)
-            main.post { listener.onReady() }
+            main.post { if (isCurrentRequest(generation)) listener.onReady() }
             return
         }
         if (preparing) return
@@ -70,6 +73,7 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
 
     @Synchronized fun pause() {
         requested = false
+        captureGeneration.invalidate()
         // SpeechService.setPause() only stops decoding; its AudioRecord keeps capturing.
         // Release the stream for inference and sleep while retaining the loaded Vosk model.
         releaseCapture()
@@ -80,13 +84,15 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
         requested = true
         val active = speech
         if (active != null) {
+            val generation = activeCaptureGeneration
             active.setPause(false)
-            main.post { listener.onReady() }
+            main.post { if (isCurrentRequest(generation)) listener.onReady() }
         } else start()
     }
 
     @Synchronized fun stop() {
         requested = false
+        captureGeneration.invalidate()
         releaseCapture()
     }
 
@@ -94,6 +100,7 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
         if (closed) return
         closed = true
         requested = false
+        captureGeneration.invalidate()
         releaseCapture()
         model?.close()
         model = null
@@ -101,42 +108,56 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
 
     private fun startCapture(loadedModel: Model) {
         if (!requested || closed || speech != null) return
+        val generation = captureGeneration.begin()
+        activeCaptureGeneration = generation
         try {
             val rec = Recognizer(loadedModel, SAMPLE_RATE)
             val capture = SpeechService(rec, SAMPLE_RATE)
             recognizer = rec
             speech = capture
             if (!capture.startListening(object : RecognitionListener {
-                override fun onResult(hypothesis: String) = deliver(hypothesis)
-                override fun onFinalResult(hypothesis: String) = deliver(hypothesis)
+                override fun onResult(hypothesis: String) = deliver(hypothesis, generation)
+                override fun onFinalResult(hypothesis: String) = deliver(hypothesis, generation)
                 override fun onPartialResult(hypothesis: String) = Unit
-                override fun onError(error: Exception) = fail("Microfone local falhou: ${error.message ?: error.javaClass.simpleName}")
+                override fun onError(error: Exception) = fail("Microfone local falhou: ${error.message ?: error.javaClass.simpleName}", generation)
                 override fun onTimeout() = Unit
             })) {
-                releaseCapture()
-                fail("O fluxo contínuo já estava ativo.")
+                fail("O fluxo contínuo já estava ativo.", generation)
                 return
             }
-            main.post { listener.onReady() }
+            main.post { if (isCurrentRequest(generation)) listener.onReady() }
         } catch (error: Exception) {
-            releaseCapture()
-            fail("Não consegui abrir o microfone: ${error.message ?: error.javaClass.simpleName}")
+            fail("Não consegui abrir o microfone: ${error.message ?: error.javaClass.simpleName}", generation)
         }
     }
 
-    private fun deliver(hypothesis: String) {
+    private fun deliver(hypothesis: String, generation: Long) {
+        if (!isCurrentRequest(generation)) return
         val text = try { JSONObject(hypothesis).optString("text").trim() } catch (_: Exception) { "" }
-        if (text.isNotBlank()) main.post { if (!closed && requested) listener.onText(text) }
+        if (text.isNotBlank()) main.post { if (isCurrentRequest(generation)) listener.onText(text) }
     }
 
-    private fun fail(message: String) {
-        synchronized(this) { requested = false; releaseCapture() }
-        main.post { if (!closed) listener.onError(message) }
+    private fun fail(message: String, generation: Long) {
+        synchronized(this) {
+            if (!isCurrentRequest(generation)) return
+            requested = false
+            releaseCapture()
+        }
+        main.post {
+            synchronized(this) {
+                if (!closed && !requested && captureGeneration.isCurrent(generation)) listener.onError(message)
+            }
+        }
+    }
+
+    private fun isCurrentRequest(generation: Long): Boolean = synchronized(this) {
+        !closed && requested && activeCaptureGeneration == generation && captureGeneration.isCurrent(generation)
     }
 
     private fun releaseCapture() {
         val active = speech
         speech = null
+        activeCaptureGeneration = 0L
         val rec = recognizer
         recognizer = null
         try { active?.cancel() } catch (_: Exception) { }
