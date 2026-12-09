@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
     private var busy=false
     private var ready=false
     private var loadingModel=false
+    private var allowVoiceWhileLoading=false
     private var pendingQuestion:String?=null
     private var dead=false
     private var cancelled=false
@@ -134,7 +135,7 @@ class MainActivity : ComponentActivity() {
     private var reactionMessageReset:Runnable?=null
     private val pickModel=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if(uri==null || busy) return@registerForActivityResult
-        busy=true; ready=false; loadingModel=true; pendingQuestion=null
+        busy=true; ready=false; loadingModel=true; allowVoiceWhileLoading=false; pendingQuestion=null
         face.expression=Expression.THINKING; status.text="Importando modelo..."
         pauseVoiceForResponse()
         worker.execute {
@@ -180,13 +181,17 @@ class MainActivity : ComponentActivity() {
         override fun onReceive(context:android.content.Context?, received:Intent?) {
             val intent=received ?: return
             when(intent.action) {
-                VoiceForegroundService.ACTION_READY -> if(voiceEnabled && resumed && !busy && !sleeping) {
+                VoiceForegroundService.ACTION_READY -> if(voiceEnabled && resumed && (!busy || allowVoiceWhileLoading) && !sleeping) {
                     listening=true; face.expression=Expression.LISTENING
-                    status.text=if(directListenOnce) "Fale agora" else "Escutando — chame "+prefs.getString("name","Nilo")
+                    status.text=when {
+                        directListenOnce -> "Fale agora"
+                        allowVoiceWhileLoading -> "Carregando cérebro · pode me chamar"
+                        else -> "Escutando — chame "+prefs.getString("name","Nilo")
+                    }
                 }
                 VoiceForegroundService.ACTION_TEXT -> {
                     val text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
-                    if(voiceEnabled && resumed && (!busy || loadingModel) && !speaking && !sleeping) processRecognizedSpeech(text)
+                    if(voiceEnabled && resumed && (!busy || allowVoiceWhileLoading) && !speaking && !sleeping) processRecognizedSpeech(text)
                 }
                 VoiceForegroundService.ACTION_BACKGROUND_ANSWER -> {
                     setResponse(intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty())
@@ -374,19 +379,18 @@ class MainActivity : ComponentActivity() {
     }
     private fun loadSavedModel() {
         if(loadingModel || !modelFile.isFile) return
-        busy=true; loadingModel=true; status.text="Carregando modelo local..."
-        pauseVoiceForResponse()
+        busy=true; loadingModel=true; allowVoiceWhileLoading=true; status.text="Carregando modelo local..."
         worker.execute {
             try {
                 LocalBrainRuntime.load(modelFile)
                 ui {
-                    busy=false; loadingModel=false; ready=true; status.text="Modelo local pronto"
+                    busy=false; loadingModel=false; allowVoiceWhileLoading=false; ready=true; status.text="Modelo local pronto"
                     val pending=pendingQuestion; pendingQuestion=null
                     if(pending!=null) ask(pending) else scheduleListen(500)
                 }
             } catch(t:Throwable) {
                 ui {
-                    busy=false; loadingModel=false; ready=false; pendingQuestion=null
+                    busy=false; loadingModel=false; allowVoiceWhileLoading=false; ready=false; pendingQuestion=null
                     status.text="Falha ao carregar o cérebro: "+(t.message ?: t.javaClass.simpleName)
                     scheduleListen()
                 }
@@ -480,7 +484,7 @@ class MainActivity : ComponentActivity() {
         status.text=if(busy) "Interrompendo..." else "Escuta pausada"
     }
     private fun listen() {
-        if(!voiceEnabled || !resumed || dead || busy || listening || speaking || sleeping || shouldSleepNow(SystemClock.uptimeMillis())) return
+        if(!voiceEnabled || !resumed || dead || (busy && !allowVoiceWhileLoading) || listening || speaking || sleeping || shouldSleepNow(SystemClock.uptimeMillis())) return
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) { microphonePermission.launch(Manifest.permission.RECORD_AUDIO); return }
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -494,7 +498,7 @@ class MainActivity : ComponentActivity() {
         if(direct && command!=null) directListenOnce=false
         if(command==null) {
             setResponse("")
-            status.text="Escutando — chame "+prefs.getString("name","Nilo")
+            status.text=if(allowVoiceWhileLoading) "Carregando cérebro · pode me chamar" else "Escutando — chame "+prefs.getString("name","Nilo")
             listening=true
         } else if(command.isBlank()) {
             voiceRetryDelay=500L
