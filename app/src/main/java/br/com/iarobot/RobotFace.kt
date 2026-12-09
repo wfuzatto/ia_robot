@@ -9,6 +9,7 @@ import kotlin.random.Random
 
 class RobotFace(context: Context): View(context) {
     var expression = Expression.NORMAL
+    var hasMess = false
     var gazeX = 0f
     var gazeY = 0f
     private var smoothX=0f
@@ -16,6 +17,8 @@ class RobotFace(context: Context): View(context) {
     private var open=1f
     private var nextBlink=SystemClock.uptimeMillis()+3000
     private var blinkUntil=0L
+    private var pokedEye=-1
+    private var pokeUntil=0L
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
@@ -34,12 +37,14 @@ class RobotFace(context: Context): View(context) {
             Expression.HAPPY -> Color.rgb(111,255,198)
             Expression.THINKING -> Color.rgb(160,155,255)
             Expression.SAD -> Color.rgb(120,155,220)
+            Expression.ANGRY -> Color.rgb(255,75,86)
             else -> Color.rgb(104,230,255)
         }
         for(i in 0..1) {
             val x=width*(if(i==0) 0.34f else 0.66f)+smoothX*size*0.33f
             val y=height*0.48f+smoothY*size*0.25f
-            val h=size*breathe*open*(when(expression){
+            val eyeOpen=if(i==pokedEye && now<pokeUntil) 0.02f else open
+            val h=size*breathe*eyeOpen*(when(expression){
                 Expression.SURPRISED -> 1.25f
                 Expression.THINKING -> if(i==0) 0.8f else 0.5f
                 Expression.SAD -> 0.60f
@@ -52,13 +57,24 @@ class RobotFace(context: Context): View(context) {
             paint.alpha=32
             c.drawRoundRect(-size*0.58f,-h*0.60f,size*0.58f,h*0.60f,size*0.42f,size*0.42f,paint)
             paint.alpha=255
-            if(expression==Expression.HAPPY && open>0.5f) {
+            if(expression==Expression.ANGRY) {
+                paint.style=Paint.Style.STROKE; paint.strokeWidth=size*0.12f; paint.strokeCap=Paint.Cap.ROUND
+                c.drawLine(-size*0.43f,-h*0.65f,size*0.42f,-h*0.38f,paint)
+                c.drawLine(-size*0.42f,-h*0.38f,size*0.43f,-h*0.65f,paint)
+                paint.style=Paint.Style.FILL
+                c.drawRoundRect(-size*0.48f,-h*0.28f,size*0.48f,h*0.50f,size*0.20f,size*0.20f,paint)
+            } else if(expression==Expression.HAPPY && open>0.5f) {
                 paint.style=Paint.Style.STROKE; paint.strokeWidth=size*0.14f; paint.strokeCap=Paint.Cap.ROUND
                 c.drawArc(-size*0.47f,-size*0.24f,size*0.47f,size*0.74f,195f,150f,false,paint)
                 paint.style=Paint.Style.FILL
             } else c.drawRoundRect(-size*0.48f,-h*0.5f,size*0.48f,h*0.5f,size*0.35f,size*0.35f,paint)
             c.restore()
         }
+        if(expression==Expression.ANGRY) {
+            paint.color=Color.rgb(255,75,86); paint.textSize=size*0.34f; paint.typeface=Typeface.create(Typeface.DEFAULT,Typeface.BOLD)
+            c.drawText("#",width*0.78f,height*0.37f,paint)
+        }
+        if(hasMess) drawMess(c)
         if(expression==Expression.SPEAKING || expression==Expression.LISTENING || expression==Expression.THINKING) {
             paint.color=color
             for(i in -2..2) {
@@ -68,5 +84,24 @@ class RobotFace(context: Context): View(context) {
             }
         }
         postInvalidateOnAnimation()
+    }
+
+    fun eyeAt(x:Float,y:Float):Int? {
+        val size=min(width*0.18f,height*0.45f)
+        if(size<=0f || abs(y-height*0.48f)>size*0.62f) return null
+        for(i in 0..1) if(abs(x-width*(if(i==0) 0.34f else 0.66f))<size*0.56f) return i
+        return null
+    }
+
+    fun pokeEye(index:Int) { pokedEye=index; pokeUntil=SystemClock.uptimeMillis()+700 }
+
+    fun hitMess(x:Float,y:Float)=hasMess && abs(x-width*0.50f)<width*0.09f && abs(y-height*0.75f)<height*0.09f
+
+    private fun drawMess(c:Canvas) {
+        val x=width*0.50f; val y=height*0.76f; val r=min(width,height)*0.018f
+        paint.color=Color.rgb(143,83,40); paint.style=Paint.Style.FILL
+        c.drawCircle(x,y,r,paint); c.drawCircle(x-r*0.7f,y+r*0.25f,r*0.65f,paint); c.drawCircle(x+r*0.7f,y+r*0.25f,r*0.65f,paint)
+        paint.color=Color.rgb(255,235,180); paint.textSize=r*1.1f
+        c.drawText("limpe",x-r*1.8f,y+r*2.2f,paint)
     }
 }

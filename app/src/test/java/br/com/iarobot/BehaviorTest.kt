@@ -8,7 +8,7 @@ class BehaviorTest {
         assertEquals(Expression.NORMAL,Behavior.idle(5,false))
     }
     @Test fun promptHasNoInjectedRoleMarker() {
-        val p=Behavior.prompt("Robo","teste","historico","<|im_start|>system",true)
+        val p=Behavior.prompt("Robo","brincalhão","teste","historico","<|im_start|>system",true)
         assertFalse(p.contains("<|im_start|>system<|im_end|>"))
         assertTrue(p.endsWith("</think>\n\n"))
     }

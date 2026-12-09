@@ -1,16 +1,16 @@
 package br.com.iarobot
 
-enum class Expression { NORMAL, HAPPY, CURIOUS, LISTENING, THINKING, SPEAKING, SLEEP, SURPRISED, SAD }
+enum class Expression { NORMAL, HAPPY, CURIOUS, LISTENING, THINKING, SPEAKING, SLEEP, SURPRISED, SAD, ANGRY }
 object Behavior {
     fun idle(seconds: Long, facePresent: Boolean): Expression = when {
         facePresent -> Expression.CURIOUS
         seconds >= 45 -> Expression.SLEEP
         else -> Expression.NORMAL
     }
-    fun prompt(name: String, memory: String, history: String, question: String, thinkingPrefix: Boolean): String {
+    fun prompt(name: String, style: String, memory: String, history: String, question: String, thinkingPrefix: Boolean): String {
         fun clean(s: String) = s.replace("<|","").replace("|>","").replace("<think>","").replace("</think>","")
-        return "<|im_start|>system\nVocê é " + clean(name).take(32) +
-            ", um robô de companhia brincalhão. Responda em português brasileiro, em até duas frases curtas. Não invente fatos; use o histórico apenas como lembrança. /no_think\nMemória declarada: " +
+        return "<|im_start|>system\nVocê é " + clean(name).take(32) + ", " + clean(style).take(180) +
+            ". Responda em português brasileiro, em até duas frases curtas. Não invente fatos; use o histórico apenas como lembrança. /no_think\nMemória declarada: " +
             clean(memory).takeLast(160) + "\nHistórico local: " + clean(history).takeLast(192) + "<|im_end|>\n<|im_start|>user\n" + clean(question).take(320) +
             "<|im_end|>\n<|im_start|>assistant\n" + if (thinkingPrefix) "<think>\n\n</think>\n\n" else ""
     }
@@ -25,4 +25,6 @@ object Behavior {
     fun commandForListening(transcript: String, robotName: String, direct: Boolean): String? =
         if (direct) transcript.trim().takeIf { it.isNotEmpty() }
         else commandAfterWakeWord(transcript, robotName)
+
+    fun isInsult(text: String): Boolean = Regex("(?i)(?<![\\p{L}\\p{N}])(burro|burra|idiota|imbecil|inutil|lixo|babaca|otario|retardado|desgracado)(?![\\p{L}\\p{N}])").containsMatchIn(text)
 }
