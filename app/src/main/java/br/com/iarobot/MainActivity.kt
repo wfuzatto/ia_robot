@@ -107,6 +107,8 @@ class MainActivity : ComponentActivity() {
     private var ttsReady=false
     private var lastMetrics="Nenhum teste executado."
     private var lastMoodSaveAt=0L
+    private var reactionMessageGeneration=0L
+    private var reactionMessageReset:Runnable?=null
     private val pickModel=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if(uri==null || busy) return@registerForActivityResult
         busy=true; ready=false; face.expression=Expression.THINKING; status.text="Importando modelo..."
@@ -154,12 +156,12 @@ class MainActivity : ComponentActivity() {
                     if(voiceEnabled && resumed && !busy && !speaking && !sleeping) processRecognizedSpeech(text)
                 }
                 VoiceForegroundService.ACTION_BACKGROUND_ANSWER -> {
-                    response.text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
+                    setResponse(intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty())
                     status.text="Resposta local · ${lastMetrics}"
                     face.expression=Expression.HAPPY
                 }
                 VoiceForegroundService.ACTION_SENSOR_WAKE -> {
-                    response.text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
+                    setResponse(intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty())
                     status.text="Acordado pelo sensor"
                     face.expression=Expression.SURPRISED
                 }
@@ -219,6 +221,26 @@ class MainActivity : ComponentActivity() {
     }
     private val listenAgain=Runnable { listen() }
     private fun ui(action:()->Unit) = runOnUiThread { if(!dead) action() }
+    private fun setResponse(text:CharSequence?) {
+        reactionMessageGeneration++
+        reactionMessageReset?.let(handler::removeCallbacks)
+        reactionMessageReset=null
+        response.text=text
+    }
+    private fun showTransientReaction(text:String) {
+        reactionMessageReset?.let(handler::removeCallbacks)
+        val generation=++reactionMessageGeneration
+        response.text=text
+        val reset=Runnable {
+            if(reactionMessageGeneration==generation && response.text.toString()==text) {
+                setResponse("")
+                reactionMessageReset=null
+                reactionMessageGeneration++
+            }
+        }
+        reactionMessageReset=reset
+        handler.postDelayed(reset,10_000L)
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sleeping=prefs.getBoolean("sleeping",false)
@@ -263,13 +285,13 @@ class MainActivity : ComponentActivity() {
                     val eye=face.eyeAt(event.x,event.y)
                     if(eye!=null) {
                         face.pokeEye(eye); companion.pokeEye(lastTouch); persistDailyMood(); face.expression=Expression.ANGRY
-                        response.text="Ai! Esse olho é meu!"
+                        showTransientReaction("Ai! Esse olho é meu!")
                         status.text="Olho cutucado · bravo por 10 segundos"
-                        speak(response.text.toString())
+                        speak("Ai! Esse olho é meu!")
                     } else {
                         companion.affection(lastTouch); persistDailyMood(); face.expression=Expression.HAPPY
-                        response.text="Aí sim, carinho aprovado."
-                        speak(response.text.toString())
+                        showTransientReaction("Aí sim, carinho aprovado.")
+                        speak("Aí sim, carinho aprovado.")
                     }
                 }
                 true
@@ -324,19 +346,19 @@ class MainActivity : ComponentActivity() {
             companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
             val acknowledgement="Combinado! Quando você disser ‘${phrase.trigger}’, eu respondo ‘${phrase.reply}’."
             localMemory.remember(q,acknowledgement)
-            response.text=acknowledgement; status.text="Bordão aprendido · guardado neste aparelho"
+            setResponse(acknowledgement); status.text="Bordão aprendido · guardado neste aparelho"
             face.expression=Expression.HAPPY; speak(acknowledgement); return
         }
         localMemory.learnedCatchphraseReply(q)?.let { learnedReply ->
             companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
             localMemory.remember(q,learnedReply)
-            response.text=learnedReply; status.text="Bordão aprendido · resposta instantânea"
+            setResponse(learnedReply); status.text="Bordão aprendido · resposta instantânea"
             face.expression=Expression.HAPPY; speak(learnedReply); return
         }
         if(Behavior.isInsult(q)) {
             companion.insult(SystemClock.uptimeMillis()); face.expression=Expression.ANGRY
             persistDailyMood()
-            response.text="Isso foi rude. Vou ficar bravo por uns 10 segundos."
+            showTransientReaction("Isso foi rude. Vou ficar bravo por uns 10 segundos.")
             status.text="Bravo · respiro e já volto"
             speak(response.text.toString()); return
         }
@@ -346,7 +368,7 @@ class MainActivity : ComponentActivity() {
         if(cameraEnabled) { resumeCameraAfterInference=true; stopCamera() }
         pauseVoiceForResponse(); tts?.stop(); speaking=false
         busy=true; cancelled=false; lastTouch=SystemClock.uptimeMillis()
-        face.expression=Expression.THINKING; response.text=""; status.text="Pensando localmente..."
+        face.expression=Expression.THINKING; setResponse(""); status.text="Pensando localmente..."
         val threads=2
         val history=localMemory.contextFor(q)
         val prompt=Behavior.prompt(prefs.getString("name","Nilo").orEmpty(),prefs.getString("style","papagaio brincalhão, piadas curtas e bordões de vez em quando").orEmpty(),prefs.getString("memory","").orEmpty(),history,q,prefs.getBoolean("thinkingPrefix",true),companion.dailyView().personalityHint)
@@ -354,7 +376,7 @@ class MainActivity : ComponentActivity() {
         worker.execute {
             try {
                 val result=b.generate(prompt,threads) { part ->
-                    ui { if(!cancelled) { response.text=part; face.expression=Expression.THINKING } }
+                    ui { if(!cancelled) { setResponse(part); face.expression=Expression.THINKING } }
                 }
                 val answer=result.text.substringAfterLast("</think>").trim()
                 if(answer.isNotBlank() && !cancelled) localMemory.remember(q,answer)
@@ -366,7 +388,7 @@ class MainActivity : ComponentActivity() {
                     resumeCameraIfNeeded()
                     if(cancelled) { status.text="Interrompido"; face.expression=Expression.NORMAL; scheduleListen() }
                     else {
-                        response.text=answer
+                        setResponse(answer)
                         status.text=lastMetrics; face.expression=Expression.HAPPY
                         if(answer.isNotBlank()) speak(answer) else scheduleListen()
                     }
@@ -398,19 +420,19 @@ class MainActivity : ComponentActivity() {
         val command=Behavior.commandForListening(transcript,prefs.getString("name","Nilo").orEmpty(),direct)
         if(direct && command!=null) directListenOnce=false
         if(command==null) {
-            response.text=""
+            setResponse("")
             status.text="Escutando — chame "+prefs.getString("name","Nilo")
             listening=true
         } else if(command.isBlank()) {
             voiceRetryDelay=500L
             pauseVoiceForResponse()
-            response.text="Tô aqui. Manda a boa."
+            showTransientReaction("Tô aqui. Manda a boa.")
             status.text="Ouvindo você"
             speak(response.text.toString())
         } else if(!ready) {
             voiceRetryDelay=500L
             pauseVoiceForResponse()
-            response.text="Meu cérebro está carregando; já volto."
+            showTransientReaction("Meu cérebro está carregando; já volto.")
             status.text="Carregando cérebro local"
             speak(response.text.toString())
             scheduleListen(300)
@@ -526,13 +548,13 @@ class MainActivity : ComponentActivity() {
             if(speaking) { tts?.stop(); speaking=false }
             if(cameraEnabled) { resumeCameraAfterSleep=true; stopCamera() }
             face.expression=Expression.SLEEP
-            response.text="Zzz... acenda a luz ou me dê um chacoalhão."
+            setResponse("Zzz... acenda a luz ou me dê um chacoalhão.")
             status.text="Dormindo"
         } else {
             companion.wakeHappy(SystemClock.uptimeMillis()); persistDailyMood()
             VoiceForegroundService.send(this,VoiceForegroundService.ACTION_WAKE)
             face.expression=Expression.SURPRISED
-            response.text="Acordei! Qual é a boa?"
+            showTransientReaction("Acordei! Qual é a boa?")
             status.text="Acordei · pronto pra bagunça"
             if(resumeCameraAfterSleep) { resumeCameraAfterSleep=false; if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) startCamera(updateStatus=false) }
             if(voiceEnabled) scheduleListen(300)
@@ -542,7 +564,7 @@ class MainActivity : ComponentActivity() {
         awakeOverrideUntil=SystemClock.uptimeMillis()+300_000L
         if(sleeping) setSleeping(false) else companion.wake(SystemClock.uptimeMillis())
         persistDailyMood()
-        response.text=message
+        showTransientReaction(message)
         status.text="Acordado pelo sensor"
         if(voiceEnabled) scheduleListen(300)
     }
@@ -557,7 +579,7 @@ class MainActivity : ComponentActivity() {
     private fun updateMess() {
         if(sleeping || hasMess || System.currentTimeMillis()<nextMessAt) return
         hasMess=true; face.hasMess=true; prefs.edit().putBoolean("hasMess",true).apply()
-        if(!busy) { response.text="Ops... deixei um presentinho. Toca nele pra limpar!"; status.text="Tamagotchi: sujeira pendente" }
+        if(!busy) { setResponse("Ops... deixei um presentinho. Toca nele pra limpar!"); status.text="Tamagotchi: sujeira pendente" }
     }
     private fun cleanMess() {
         if(!hasMess) return
@@ -565,7 +587,7 @@ class MainActivity : ComponentActivity() {
         nextMessAt=System.currentTimeMillis()+300_000L
         prefs.edit().putBoolean("hasMess",false).putLong("nextMessAt",nextMessAt).apply()
         companion.affection(SystemClock.uptimeMillis()); persistDailyMood()
-        response.text="Valeu! Agora tô limpinho."
+        showTransientReaction("Valeu! Agora tô limpinho.")
         status.text="Tamagotchi: tudo limpo"
         speak(response.text.toString())
     }
@@ -633,7 +655,7 @@ class MainActivity : ComponentActivity() {
         handler.post(ticker)
         val answer=prefs.getString(VoiceForegroundService.KEY_PENDING_ANSWER,null)
         if(answer!=null) {
-            response.text=answer
+            setResponse(answer)
             status.text="Resposta local · Nilo respondeu enquanto você não estava aqui"
             face.expression=Expression.HAPPY
             prefs.edit().remove(VoiceForegroundService.KEY_PENDING_ANSWER).apply()
