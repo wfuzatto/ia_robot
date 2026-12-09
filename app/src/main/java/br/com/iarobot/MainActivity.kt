@@ -613,6 +613,9 @@ class MainActivity : ComponentActivity() {
         }
         sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sensorManager.registerListener(sensorListener,it,SensorManager.SENSOR_DELAY_NORMAL) }
         sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensorManager.registerListener(sensorListener,it,SensorManager.SENSOR_DELAY_NORMAL) }
+        val shouldSleep=shouldSleepNow(SystemClock.uptimeMillis())
+        if(shouldSleep!=sleeping) setSleeping(shouldSleep)
+        else if(sleeping) VoiceForegroundService.send(this,VoiceForegroundService.ACTION_SLEEP)
         handler.removeCallbacks(ticker)
         handler.post(ticker)
         val answer=prefs.getString(VoiceForegroundService.KEY_PENDING_ANSWER,null)

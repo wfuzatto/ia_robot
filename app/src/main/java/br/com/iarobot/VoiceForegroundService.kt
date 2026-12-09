@@ -225,7 +225,15 @@ class VoiceForegroundService : Service() {
     private fun shouldSleepNow() = isNight() && (!hasLightSensor || lightLux < 20f) && SystemClock.elapsedRealtime() >= awakeOverrideUntil
 
     private fun setServiceSleeping(value: Boolean, message: String) {
-        if (sleeping == value) return
+        if (sleeping == value) {
+            if (value) {
+                paused = true
+                pauseRequested = true
+                voice?.pause()
+                getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("voiceCapturing", false).apply()
+            }
+            return
+        }
         sleeping = value
         paused = value
         pauseRequested = value
