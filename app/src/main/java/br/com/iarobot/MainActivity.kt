@@ -225,13 +225,20 @@ class MainActivity : ComponentActivity() {
                     override fun onEndOfSpeech() { status.text="Transcrevendo..." }
                     override fun onError(e:Int) {
                         listening=false; face.expression=Expression.NORMAL
+                        recognizer?.destroy(); recognizer=null
                         status.text=when(e) {
                             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Permita o microfone para eu escutar."
                             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Não ouvi fala. Chame "+prefs.getString("name","Nilo")
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Reconhecedor ocupado; tentando novamente..."
                             SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> "Reconhecimento desconectou; tentando novamente..."
                             else -> "Reconhecimento local falhou ("+e+"); tentando novamente..."
                         }
-                        if(e==SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) voiceEnabled=false else scheduleListen()
+                        if(e==SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) voiceEnabled=false
+                        else scheduleListen(when(e) {
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 3000L
+                            SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> 1500L
+                            else -> voiceRetryDelay
+                        })
                     }
                     override fun onResults(b:Bundle?) {
                         listening=false; face.expression=Expression.NORMAL
@@ -380,3 +387,4 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 }
+
