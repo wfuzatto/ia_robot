@@ -49,3 +49,8 @@
 - **Pendente no Moto:** o usuário relatou que, ao dizer a frase de chamada, o app continuou mostrando que o cérebro estava carregando e não respondeu. Repetir com o modelo já carregado e registrar transcrição/status após a fala; chamadas com a tela apagada; recuperação após erro real do microfone; teste prolongado de bateria e temperatura; movimentos e sono por sensores; ciclo de 24 horas do tamagotchi; TTS no aparelho. Áudio sintético emitido pelo computador não chegou de forma verificável ao microfone do celular.
 - O pacote Preview anterior precisou ser substituído por diferença de assinatura; o GGUF foi reimportado e o pacote estável `br.com.iarobot` permaneceu intacto.
 
+## Próxima validação — Preview 0.1.36
+- A chamada “conta uma piada” deve receber uma fala offline imediata, mesmo enquanto o GGUF ainda está carregando. O catálogo de respostas curtas evita que a primeira interação de brincadeira pareça travada.
+- Para perguntas que exigem o GGUF, o app deve mostrar que ouviu e guardou o pedido, responder quando o carregamento terminar e continuar reutilizando o modelo já carregado nas mensagens seguintes.
+- Repetir o teste com o Moto desbloqueado e registrar se a fila é drenada após o carregamento. O teste acústico continua pendente até o telefone estar acessível.
+

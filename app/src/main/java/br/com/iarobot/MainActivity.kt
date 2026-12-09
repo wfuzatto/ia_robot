@@ -435,10 +435,20 @@ class MainActivity : ComponentActivity() {
             speak(response.text.toString()); return
         }
         if(!ready) {
+            Behavior.quickReply(q)?.let { quickAnswer ->
+                companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
+                localMemory.remember(q, quickAnswer)
+                setResponse(quickAnswer); status.text="Resposta rápida offline · sem esperar o GGUF"
+                face.expression=Expression.HAPPY; speak(quickAnswer); return
+            }
             if(modelFile.isFile) {
                 if(pendingQuestion==null) pendingQuestion=q
                 if(!loadingModel) loadSavedModel()
-                status.text="Carregando o cérebro local · já vou responder"
+                val waiting="Ouvi você. Meu cérebro local ainda está carregando; deixei seu pedido na fila."
+                setResponse(waiting)
+                status.text="Pedido guardado · aguardando o cérebro local"
+                face.expression=Expression.LISTENING
+                speak(waiting)
                 return
             }
             val message="Meu cérebro ainda não foi importado. Toque em Modelo e escolha um arquivo GGUF."
@@ -510,16 +520,6 @@ class MainActivity : ComponentActivity() {
             showTransientReaction("Tô aqui. Manda a boa.")
             status.text="Ouvindo você"
             speak(response.text.toString())
-        } else if(!ready) {
-            voiceRetryDelay=500L
-            if(modelFile.isFile) {
-                if(pendingQuestion==null) pendingQuestion=command
-                if(!loadingModel) loadSavedModel()
-                status.text="Carregando o cérebro local · já vou responder"
-            } else {
-                val message="Meu cérebro ainda não foi importado. Toque em Modelo e escolha um arquivo GGUF."
-                setResponse(message); status.text=message; speak(message)
-            }
         } else { voiceRetryDelay=500L; ask(command) }
     }
     private fun scheduleListen(delay:Long=voiceRetryDelay) {

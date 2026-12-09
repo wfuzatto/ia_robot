@@ -31,4 +31,9 @@ class BehaviorTest {
         assertNull(Behavior.commandForListening("conta uma piada","Nilo",false))
         assertEquals("conta uma piada",Behavior.commandForListening("Nilo, conta uma piada","Nilo",false))
     }
+    @Test fun jokesHaveAnImmediateOfflineReplyWhileTheModelLoads() {
+        assertTrue(Behavior.quickReply("Nilo, conta uma piada curta")!!.isNotBlank())
+        assertTrue(Behavior.quickReply("me conta uma piada")!!.isNotBlank())
+        assertNull(Behavior.quickReply("qual é a previsão do tempo?"))
+    }
 }

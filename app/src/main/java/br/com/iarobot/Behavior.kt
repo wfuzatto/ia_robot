@@ -2,6 +2,22 @@ package br.com.iarobot
 
 enum class Expression { NORMAL, HAPPY, CURIOUS, LISTENING, THINKING, SPEAKING, SLEEP, SURPRISED, SAD, ANGRY }
 object Behavior {
+    private val jokeIndex = java.util.concurrent.atomic.AtomicInteger()
+    /** Instant offline banter keeps the companion responsive while a large GGUF warms up. */
+    fun quickReply(question: String): String? {
+        val text = question.lowercase(java.util.Locale.ROOT)
+        if (!Regex("\\b(piadas?|me faz rir|me faça rir|algo engra[cç]ado)\\b").containsMatchIn(text)) return null
+        val jokes = listOf(
+            "Por que o computador foi ao médico? Porque estava com um vírus e uma memória péssima!",
+            "O que o zero disse para o oito? Belo cinto!",
+            "Por que o livro de matemática ficou triste? Tinha muitos problemas.",
+            "Qual é o café mais perigoso do mundo? O ex-presso!",
+            "O que o tomate foi fazer no banco? Tirar extrato!",
+            "Por que o papagaio foi ao advogado? Porque queria dar a última palavra!"
+        )
+        return jokes[jokeIndex.getAndIncrement().let { (it and Int.MAX_VALUE) % jokes.size }]
+    }
+
     fun idle(seconds: Long, facePresent: Boolean): Expression = when {
         facePresent -> Expression.CURIOUS
         seconds >= 45 -> Expression.SLEEP
