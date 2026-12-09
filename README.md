@@ -1,6 +1,6 @@
 # IA Robot — Android offline
 
-Protótipo v0.1.31 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robôs de companhia, sem atuadores externos. **Ainda não é uma versão final validada em uso prolongado.**
+Protótipo v0.1.32 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robôs de companhia, sem atuadores externos. **Ainda não é uma versão final validada em uso prolongado.**
 
 ## Compilar
 - Android Studio com JDK 17, SDK 35, NDK 27.2.12479018 e CMake 3.22.1.
@@ -26,7 +26,7 @@ Protótipo v0.1.31 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em rob�
 ## Implementado no código
 - Rosto Canvas procedural com piscadas, olhar suave, expressões de estado, toque e repouso.
 - Humor por 10 segundos após afeto, cutucão no olho ou xingamento; as falas de reação somem ao fim desse período e a tela volta ao standby. Olhos vermelhos e `#` quando fica bravo, com barra de emoção e fala curta sem chamar o modelo.
-- Sensores de luminosidade e acelerômetro para dormir no escuro à noite e acordar com luz ou chacoalhão. Um pequeno evento de sujeira aparece após alguns minutos acordado; toque para limpar.
+- Sensores de luminosidade e acelerômetro para dormir no escuro à noite e acordar com luz ou chacoalhão. O tamagotchi faz sujeira no máximo uma vez a cada 24 horas; toque para limpar e aguarde o próximo ciclo diário.
 - Motor instintivo separado da inferência; carregamento, inferência CPU e cancelamento por JNI.
 - Geração incremental fora da interface, contexto 512 e até 48 tokens; prompt ChatML para Qwen com `/no_think`; build arm64 Release com kernels Arm KleidiAI disponíveis; câmera é pausada durante a inferência.
 - Histórico local de até 200 conversas, com busca simples por palavras e poucos trechos lembrados no prompt. Conversas permanecem no aparelho; **Ajustes → Apagar histórico de conversas** remove o histórico. A memória declarada pode ser editada ou limpa separadamente.

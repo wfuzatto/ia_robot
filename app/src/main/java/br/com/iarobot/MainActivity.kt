@@ -34,7 +34,11 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 class MainActivity : ComponentActivity() {
-    companion object { private val worker = LocalBrainRuntime.worker }
+    companion object {
+        private val worker = LocalBrainRuntime.worker
+        private const val MESS_CADENCE_VERSION = 1
+        private const val MESS_INTERVAL_MS = 24 * 60 * 60 * 1_000L
+    }
     private val cameraWorker = Executors.newSingleThreadExecutor()
     private val handler=Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("robot",MODE_PRIVATE) }
@@ -331,8 +335,15 @@ class MainActivity : ComponentActivity() {
         hasLightSensor=sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)!=null
         hasMess=prefs.getBoolean("hasMess",false)
         face.hasMess=hasMess
-        nextMessAt=prefs.getLong("nextMessAt",System.currentTimeMillis()+300_000L)
-        prefs.edit().putLong("nextMessAt",nextMessAt).apply()
+        val wallNow=System.currentTimeMillis()
+        val savedNextMessAt=prefs.getLong("nextMessAt",0L)
+        nextMessAt=when {
+            hasMess && savedNextMessAt>0L -> savedNextMessAt
+            prefs.getInt("messCadenceVersion",0)<MESS_CADENCE_VERSION -> wallNow+MESS_INTERVAL_MS
+            savedNextMessAt>wallNow -> savedNextMessAt
+            else -> wallNow+MESS_INTERVAL_MS
+        }
+        prefs.edit().putInt("messCadenceVersion",MESS_CADENCE_VERSION).putLong("nextMessAt",nextMessAt).apply()
         handler.post(ticker)
         initTts()
         if(modelFile.exists()) loadSavedModel() else {
@@ -614,8 +625,8 @@ class MainActivity : ComponentActivity() {
     private fun cleanMess() {
         if(!hasMess) return
         hasMess=false; face.hasMess=false
-        nextMessAt=System.currentTimeMillis()+300_000L
-        prefs.edit().putBoolean("hasMess",false).putLong("nextMessAt",nextMessAt).apply()
+        nextMessAt=System.currentTimeMillis()+MESS_INTERVAL_MS
+        prefs.edit().putBoolean("hasMess",false).putInt("messCadenceVersion",MESS_CADENCE_VERSION).putLong("nextMessAt",nextMessAt).apply()
         companion.affection(SystemClock.uptimeMillis()); persistDailyMood()
         showTransientReaction("Valeu! Agora tô limpinho.")
         status.text="Tamagotchi: tudo limpo"
