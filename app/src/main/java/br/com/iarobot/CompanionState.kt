@@ -27,8 +27,6 @@ class CompanionState(
     private var dailyAnnoyances = initialAnnoyances.coerceAtLeast(0).toDouble()
     private var dailyUpdatedAt = initialMoodUpdatedAt
 
-    init { decayDaily(System.currentTimeMillis()) }
-
     fun insult(now: Long) {
         react(Feeling.ANGRY, now)
         changeDaily(-10, 1.0)
@@ -63,9 +61,9 @@ class CompanionState(
     }
 
     fun ignores(now: Long): Boolean {
-        decayDaily(System.currentTimeMillis())
+        val (score, annoyances) = decayedDaily(System.currentTimeMillis())
         val shortTermAnger = feeling == Feeling.ANGRY && now < expiresAt
-        val dailyAnger = dailyAnnoyances > 10.0 && dailyScore < 20.0
+        val dailyAnger = annoyances > 10.0 && score < 20.0
         return shortTermAnger || dailyAnger
     }
 
@@ -82,38 +80,42 @@ class CompanionState(
     }
 
     fun dailyView(now: Long = System.currentTimeMillis()): DailyMoodView {
-        decayDaily(now)
-        val score = dailyScore.toInt().coerceIn(0, 100)
+        val (scoreValue, annoyanceValue) = decayedDaily(now)
+        val score = scoreValue.toInt().coerceIn(0, 100)
         val label = when {
-            dailyAnnoyances > 10.0 || score < 20 -> "Bravo"
+            annoyanceValue > 10.0 || score < 20 -> "Bravo"
             score < 40 -> "Emburrado"
             score < 60 -> "De boa"
             score < 80 -> "Feliz"
             else -> "Radiante"
         }
-        return DailyMoodView(score, dailyAnnoyances.toInt().coerceAtLeast(0), label)
+        return DailyMoodView(score, annoyanceValue.toInt().coerceAtLeast(0), label)
     }
 
     fun snapshot(now: Long = System.currentTimeMillis()): DailyMoodSnapshot {
-        decayDaily(now)
-        return DailyMoodSnapshot(dailyScore.toInt().coerceIn(0, 100), dailyAnnoyances.toInt().coerceAtLeast(0), dailyUpdatedAt)
+        val (score, annoyances) = decayedDaily(now)
+        return DailyMoodSnapshot(score.toInt().coerceIn(0, 100), annoyances.toInt().coerceAtLeast(0), now)
     }
 
     private fun changeDaily(scoreDelta: Int, annoyanceDelta: Double) {
         val now = System.currentTimeMillis()
-        decayDaily(now)
+        materializeDaily(now)
         dailyScore = (dailyScore + scoreDelta).coerceIn(0.0, 100.0)
         dailyAnnoyances = (dailyAnnoyances + annoyanceDelta).coerceAtLeast(0.0)
         if (dailyAnnoyances > 10.0) dailyScore = minOf(dailyScore, 15.0)
     }
 
-    private fun decayDaily(now: Long) {
-        val elapsed = (now - dailyUpdatedAt).coerceAtLeast(0L)
-        if (elapsed == 0L) return
-        val remaining = (1.0 - elapsed.toDouble() / 86_400_000.0).coerceIn(0.0, 1.0)
-        dailyScore = 50.0 + (dailyScore - 50.0) * remaining
-        dailyAnnoyances *= remaining
+    private fun materializeDaily(now: Long) {
+        val (score, annoyances) = decayedDaily(now)
+        dailyScore = score
+        dailyAnnoyances = annoyances
         dailyUpdatedAt = now
+    }
+
+    private fun decayedDaily(now: Long): Pair<Double, Double> {
+        val elapsed = (now - dailyUpdatedAt).coerceAtLeast(0L)
+        val remaining = (1.0 - elapsed.toDouble() / 86_400_000.0).coerceIn(0.0, 1.0)
+        return (50.0 + (dailyScore - 50.0) * remaining) to (dailyAnnoyances * remaining)
     }
 
     private fun react(next: Feeling, now: Long) {
