@@ -38,6 +38,7 @@ class VoiceForegroundService : Service() {
     private val captureRetry = Runnable {
         if (!paused && !sleeping && !stopped && hasMicrophonePermission()) resumeVoiceCapture()
     }
+    private val captureStable = Runnable { captureRetryBackoff.reset() }
     private val sensorManager by lazy { getSystemService(SENSOR_SERVICE) as SensorManager }
     private var hasLightSensor = false
     private var lightLux = 0f
@@ -87,9 +88,9 @@ class VoiceForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> { handler.removeCallbacks(captureRetry); stopVoice(); broadcast(ACTION_STOPPED); stopSelf(); return START_NOT_STICKY }
+            ACTION_STOP -> { cancelCaptureRecovery(); stopVoice(); broadcast(ACTION_STOPPED); stopSelf(); return START_NOT_STICKY }
             ACTION_PAUSE -> {
-                handler.removeCallbacks(captureRetry)
+                cancelCaptureRecovery()
                 if (!hasMicrophonePermission()) { stopSelf(); return START_NOT_STICKY }
                 paused = true
                 pauseRequested = true
@@ -99,7 +100,7 @@ class VoiceForegroundService : Service() {
                 updateNotification("Dormindo ou pensando · microfone pausado")
             }
             ACTION_SLEEP -> {
-                handler.removeCallbacks(captureRetry)
+                cancelCaptureRecovery()
                 if (!hasMicrophonePermission()) { stopSelf(); return START_NOT_STICKY }
                 ensureForeground("Dormindo · luz ou chacoalhão me acordam")
                 setServiceSleeping(true, "Dormindo · luz ou chacoalhão me acordam")
@@ -132,7 +133,8 @@ class VoiceForegroundService : Service() {
                     override fun onLoading() = updateNotification("Preparando reconhecimento local…")
                     override fun onReady() {
                         handler.removeCallbacks(captureRetry)
-                        captureRetryBackoff.reset()
+                        handler.removeCallbacks(captureStable)
+                        handler.postDelayed(captureStable, CAPTURE_STABLE_RESET_MS)
                         val prefs = getSharedPreferences("robot", MODE_PRIVATE)
                         prefs.edit().putBoolean("voiceModelLoaded", true).putBoolean("voiceCapturing", !paused).apply()
                         if (!paused) showListeningNotification(prefs)
@@ -156,6 +158,7 @@ class VoiceForegroundService : Service() {
                         } else showListeningNotification(prefs)
                     }
                     override fun onError(error: String) {
+                        handler.removeCallbacks(captureStable)
                         getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("voiceCapturing", false).apply()
                         updateNotification(error)
                         broadcast(ACTION_ERROR, error)
@@ -237,6 +240,7 @@ class VoiceForegroundService : Service() {
     private fun setServiceSleeping(value: Boolean, message: String) {
         if (sleeping == value) {
             if (value) {
+                cancelCaptureRecovery()
                 paused = true
                 pauseRequested = true
                 voice?.pause()
@@ -249,6 +253,7 @@ class VoiceForegroundService : Service() {
         pauseRequested = value
         getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("sleeping", value).apply()
         if (value) {
+            cancelCaptureRecovery()
             voice?.pause()
             getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("voiceCapturing", false).apply()
             updateNotification(message)
@@ -314,6 +319,11 @@ class VoiceForegroundService : Service() {
         handler.postDelayed(captureRetry, delay)
     }
 
+    private fun cancelCaptureRecovery() {
+        handler.removeCallbacks(captureRetry)
+        handler.removeCallbacks(captureStable)
+    }
+
     private fun showListeningNotification(prefs: android.content.SharedPreferences) {
         val answer = prefs.getString(KEY_PENDING_ANSWER, null)
         val pending = prefs.getString(KEY_PENDING_COMMAND, null)
@@ -333,6 +343,7 @@ class VoiceForegroundService : Service() {
         }
         val resumeAfter = !paused
         paused = true
+        cancelCaptureRecovery()
         voice?.pause()
         prefs.edit().putBoolean("voiceCapturing", false).putBoolean(KEY_INFERENCE_BUSY, true)
             .putString(KEY_PENDING_COMMAND, command).apply()
@@ -453,6 +464,7 @@ class VoiceForegroundService : Service() {
         const val KEY_INFERENCE_BUSY = "voiceInferenceBusy"
         private const val CHANNEL_ID = "voice_service"
         private const val NOTIFICATION_ID = 1401
+        private const val CAPTURE_STABLE_RESET_MS = 30_000L
 
         fun send(context: android.content.Context, action: String) {
             val intent = Intent(context, VoiceForegroundService::class.java).setAction(action)

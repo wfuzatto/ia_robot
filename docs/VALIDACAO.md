@@ -5,7 +5,7 @@
 - Confirmar ABI arm64 e RAM física (RAM Boost não conta).
 - Instalar, iniciar sem modelo e testar olhos, toque, sono e retorno.
 - Confirmar que o fluxo Vosk permanece aberto por pelo menos 10 minutos, descarta conversa sem palavra de chamada, aceita palavra de chamada isolada e pedido na mesma frase, e aceita frase direta após **Falar**. **Parar** deve liberar o microfone; ligar novamente deve retomar sem recriar o modelo.
-- Simular ou reproduzir erro de abertura do microfone/Vosk: confirmar que a tentativa de recuperação espera 1, 2, 4… até 30 segundos, sem ciclos de abre/fecha por segundo, e que após recuperação o atraso volta a 1 segundo.
+- Simular ou reproduzir erro de abertura do microfone/Vosk: confirmar que a tentativa de recuperação espera 1, 2, 4… até 30 segundos, sem ciclos de abre/fecha por segundo, e que o atraso só volta a 1 segundo depois de 30 segundos de captura estável.
 - Confirmar no Moto G06 o uso de RAM após carregar Vosk e GGUF juntos, t/tokens durante geração e temperatura após 15 minutos de fala. O Vosk small costuma usar cerca de 300 MB em execução, além do arquivo de modelo.
 - Repetir o teste com tela apagada e após alternar de app; confirmar que a notificação permanece, o fluxo não reinicia, uma chamada sem pedido abre a janela de 8 segundos para a frase seguinte e a resposta local aparece na notificação. Conferir também despertar por luz e acelerômetro. Em Configurações de privacidade, validar que a captura para durante sono e inferência e volta após resposta/despertar.
 - Fazer o primeiro teste noturno depois de desbloquear e abrir o app; ele deve iniciar o serviço de sensores enquanto a Activity está visível, entrar em sono e continuar apto a acordar por luz/chacoalhão com a tela apagada.

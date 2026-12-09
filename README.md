@@ -1,6 +1,6 @@
 # IA Robot — Android offline
 
-Protótipo v0.1.20 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robôs de companhia, sem atuadores externos. **Ainda não é uma versão final validada em uso prolongado.**
+Protótipo v0.1.21 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robôs de companhia, sem atuadores externos. **Ainda não é uma versão final validada em uso prolongado.**
 
 ## Compilar
 - Android Studio com JDK 17, SDK 35, NDK 27.2.12479018 e CMake 3.22.1.
@@ -31,7 +31,7 @@ Protótipo v0.1.20 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em rob�
 - Histórico local de até 200 conversas, com busca simples por palavras e poucos trechos lembrados no prompt. Conversas permanecem no aparelho; **Ajustes → Apagar histórico de conversas** remove o histórico. A memória declarada pode ser editada ou limpa separadamente.
 - Aprendizado local por regras simples: reconhece afirmações explícitas como “me chamo…”, “moro em…”, “trabalho como…”, “gosto de…” e nomes de pets/família; inclui até três fatos recentes no contexto futuro. **Ajustes → Apagar histórico de conversas** apaga também esses fatos aprendidos. Não envia nem sincroniza esses dados.
 - Humor rápido de 10 segundos separado do humor geral de 24 horas: cada carinho, conversa, xingamento, cutucão no olho ou susto cria um ajuste com expiração própria em 24 horas. Os ajustes são guardados localmente sem acelerar o desgaste nas gravações; mais de dez incômodos deixam o Nilo bravo e limitam a barra até carinho suficiente ou sono. Períodos longos sem conversa também reduzem a barra. Depois de dormir, acorda feliz com 80% e zera os incômodos.
-- Serviço Android de microfone em primeiro plano com notificação persistente, liberação do microfone durante inferência/sono, sensores de luz e movimento em segundo plano, e resposta local na notificação quando a chamada ocorre com a tela apagada. Erros de captura agora usam uma retomada com espera crescente (1, 2, 4… até 30 segundos), em vez de entrar num ciclo de reinícios rápidos.
+- Serviço Android de microfone em primeiro plano com notificação persistente, liberação do microfone durante inferência/sono, sensores de luz e movimento em segundo plano, e resposta local na notificação quando a chamada ocorre com a tela apagada. Erros de captura agora usam uma retomada com espera crescente (1, 2, 4… até 30 segundos), em vez de entrar num ciclo de reinícios rápidos; o atraso só volta a 1 segundo depois de 30 segundos de captura estável.
 - Modelo llama.cpp mantido em uma única instância JNI e uma fila compartilhada entre a tela e o serviço; se a chamada vier com a tela apagada, a inferência reutiliza o GGUF já carregado, grava a conversa no histórico local e mostra a resposta na notificação.
 - Câmera opt-in, detecção ML Kit empacotada localmente, sem armazenamento de imagens.
 - Diagnóstico e testes unitários iniciais.
