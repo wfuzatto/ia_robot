@@ -607,7 +607,7 @@ class MainActivity : ComponentActivity() {
             prefs.edit().remove(VoiceForegroundService.KEY_PENDING_ANSWER).apply()
         }
         val pending=prefs.getString(VoiceForegroundService.KEY_PENDING_COMMAND,null)
-        if(pending!=null) {
+        if(pending!=null && !prefs.getBoolean(VoiceForegroundService.KEY_INFERENCE_BUSY,false)) {
             prefs.edit().remove(VoiceForegroundService.KEY_PENDING_COMMAND).apply()
             processRecognizedSpeech(prefs.getString("name","Nilo").orEmpty()+" "+pending)
         }

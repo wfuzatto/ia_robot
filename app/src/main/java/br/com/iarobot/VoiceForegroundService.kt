@@ -23,6 +23,7 @@ class VoiceForegroundService : Service() {
     private var pauseRequested = false
     private var directListenUntil = 0L
     private val inferenceBusy = AtomicBoolean(false)
+    private var stopped = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -38,6 +39,7 @@ class VoiceForegroundService : Service() {
                 updateNotification("Dormindo ou pensando · microfone pausado")
             }
             ACTION_RESUME, ACTION_START, null -> {
+                stopped = false
                 if (inferenceBusy.get()) {
                     pauseRequested = false
                     ensureForeground("Preparando uma resposta local…")
@@ -143,7 +145,13 @@ class VoiceForegroundService : Service() {
 
     private fun showListeningNotification(prefs: android.content.SharedPreferences) {
         val answer = prefs.getString(KEY_PENDING_ANSWER, null)
-        updateNotification(answer?.let { "Nilo: $it" } ?: "Escutando offline · toque para abrir")
+        val pending = prefs.getString(KEY_PENDING_COMMAND, null)
+        val text = when {
+            answer != null -> "Nilo: $answer"
+            pending != null -> "Ouvi seu pedido · abra o app e importe o GGUF"
+            else -> "Escutando offline · toque para abrir"
+        }
+        updateNotification(text)
     }
 
     private fun handleBackgroundCommand(command: String) {
@@ -155,7 +163,8 @@ class VoiceForegroundService : Service() {
         val resumeAfter = !paused
         paused = true
         voice?.pause()
-        prefs.edit().putBoolean("voiceCapturing", false).putString(KEY_PENDING_COMMAND, command).apply()
+        prefs.edit().putBoolean("voiceCapturing", false).putBoolean(KEY_INFERENCE_BUSY, true)
+            .putString(KEY_PENDING_COMMAND, command).apply()
         updateNotification("Nilo ouviu você · pensando localmente…")
         val power = getSystemService(POWER_SERVICE) as PowerManager
         val wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "br.com.iarobot:local-reply")
@@ -208,6 +217,7 @@ class VoiceForegroundService : Service() {
                 val brain = LocalBrainRuntime.brain
                 brain.resetCancel()
                 val result = brain.generate(prompt, 2) { }
+                if (stopped) return@execute
                 val answer = result.text.substringAfterLast("</think>").trim().take(500)
                 if (answer.isNotBlank()) {
                     memory.remember(command, answer)
@@ -216,12 +226,13 @@ class VoiceForegroundService : Service() {
                     broadcast(ACTION_BACKGROUND_ANSWER, answer)
                 } else updateNotification("Não consegui pensar numa resposta · tente de novo")
             } catch (error: Throwable) {
-                updateNotification("Falha na resposta local: ${error.message ?: error.javaClass.simpleName}")
+                if (!stopped) updateNotification("Falha na resposta local: ${error.message ?: error.javaClass.simpleName}")
             } finally {
                 memory.close()
                 if (wakeLock.isHeld) wakeLock.release()
                 inferenceBusy.set(false)
-                if (resumeAfter && !pauseRequested) {
+                prefs.edit().putBoolean(KEY_INFERENCE_BUSY, false).apply()
+                if (resumeAfter && !pauseRequested && !stopped) {
                     paused = false
                     voice?.resume()
                     prefs.edit().putBoolean("voiceCapturing", true).apply()
@@ -239,6 +250,8 @@ class VoiceForegroundService : Service() {
     }
 
     private fun stopVoice() {
+        stopped = true
+        if (inferenceBusy.get()) runCatching { LocalBrainRuntime.brain.cancel() }
         voice?.close()
         voice = null
         getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("voiceCapturing", false).apply()
@@ -263,6 +276,7 @@ class VoiceForegroundService : Service() {
         const val KEY_APP_VISIBLE = "voiceAppVisible"
         const val KEY_PENDING_COMMAND = "voicePendingCommand"
         const val KEY_PENDING_ANSWER = "voicePendingAnswer"
+        const val KEY_INFERENCE_BUSY = "voiceInferenceBusy"
         private const val CHANNEL_ID = "voice_service"
         private const val NOTIFICATION_ID = 1401
 
