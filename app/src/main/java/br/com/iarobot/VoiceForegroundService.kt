@@ -114,6 +114,7 @@ class VoiceForegroundService : Service() {
                 handler.removeCallbacks(captureRetry)
                 stopped = false
                 if (sleeping || getSharedPreferences("robot", MODE_PRIVATE).getBoolean("sleeping", false)) {
+                    cancelCaptureRecovery()
                     sleeping = true
                     paused = true
                     pauseRequested = true
