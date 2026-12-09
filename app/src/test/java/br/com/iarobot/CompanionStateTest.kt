@@ -63,4 +63,19 @@ class CompanionStateTest {
         state.affection(1_000)
         assertEquals(Feeling.SLEEPING,state.view(2_000,true).feeling)
     }
+
+    @Test fun socialStressBuildsAfterHalfAnHourWithoutConversation() {
+        var wall = 1_000_000L
+        val state = CompanionState(0, initialDailyMood = 50, initialMoodUpdatedAt = wall,
+            initialLastConversationAt = wall, wallClock = { wall })
+        assertEquals(Feeling.CALM, state.view(1_000L, false).feeling)
+
+        wall += 100L * 60_000L
+        val stressed = state.view(2_000L, false)
+        assertEquals(Feeling.STRESSED, stressed.feeling)
+        assertEquals(70, stressed.intensity)
+
+        state.conversation(3_000L)
+        assertEquals(Feeling.HAPPY, state.view(3_000L, false).feeling)
+    }
 }
