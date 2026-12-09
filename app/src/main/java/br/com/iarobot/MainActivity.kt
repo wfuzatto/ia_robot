@@ -37,8 +37,9 @@ class MainActivity : ComponentActivity() {
     private val handler=Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("robot",MODE_PRIVATE) }
     private val localMemory by lazy { LocalMemory(this) }
-    private val companion by lazy {
-        CompanionState(
+    private var companionState: CompanionState?=null
+    private val companion: CompanionState get() = companionState ?: loadCompanionState().also { companionState=it }
+    private fun loadCompanionState() = CompanionState(
             SystemClock.uptimeMillis(),
             prefs.getInt("dailyMood", 65),
             prefs.getInt("dailyAnnoyances", 0),
@@ -46,7 +47,6 @@ class MainActivity : ComponentActivity() {
             prefs.getString("dailyMoodEvents", "").orEmpty(),
             prefs.getLong("dailyLastConversationAt", System.currentTimeMillis())
         )
-    }
     private val sensorManager by lazy { getSystemService(SENSOR_SERVICE) as SensorManager }
     private val modelFile by lazy { File(filesDir,"model.gguf") }
     private lateinit var face: RobotFace
@@ -157,6 +157,11 @@ class MainActivity : ComponentActivity() {
                     response.text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
                     status.text="Resposta local · ${lastMetrics}"
                     face.expression=Expression.HAPPY
+                }
+                VoiceForegroundService.ACTION_SENSOR_WAKE -> {
+                    response.text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
+                    status.text="Acordado pelo sensor"
+                    face.expression=Expression.SURPRISED
                 }
                 VoiceForegroundService.ACTION_ERROR -> {
                     listening=false; face.expression=Expression.NORMAL
@@ -503,7 +508,7 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putBoolean("sleeping",value).apply()
         if(value) {
             handler.removeCallbacks(listenAgain)
-            VoiceForegroundService.send(this,VoiceForegroundService.ACTION_PAUSE)
+            VoiceForegroundService.send(this,VoiceForegroundService.ACTION_SLEEP)
             listening=false
             if(speaking) { tts?.stop(); speaking=false }
             if(cameraEnabled) { resumeCameraAfterSleep=true; stopCamera() }
@@ -512,6 +517,7 @@ class MainActivity : ComponentActivity() {
             status.text="Dormindo"
         } else {
             companion.wakeHappy(SystemClock.uptimeMillis()); persistDailyMood()
+            VoiceForegroundService.send(this,VoiceForegroundService.ACTION_WAKE)
             face.expression=Expression.SURPRISED
             response.text="Acordei! Qual é a boa?"
             status.text="Acordei · pronto pra bagunça"
@@ -587,18 +593,28 @@ class MainActivity : ComponentActivity() {
     }
     override fun onResume() {
         super.onResume(); resumed=true
+        val sleepingBeforeResume=sleeping
+        sleeping=prefs.getBoolean("sleeping",sleeping)
+        companionState=loadCompanionState()
+        if(sleepingBeforeResume && !sleeping) {
+            awakeOverrideUntil=SystemClock.uptimeMillis()+300_000L
+            companion.wakeHappy(SystemClock.uptimeMillis()); persistDailyMood()
+        }
         prefs.edit().putBoolean(VoiceForegroundService.KEY_APP_VISIBLE,true).apply()
         if(!voiceReceiverRegistered) {
             val filter=android.content.IntentFilter().apply {
                 addAction(VoiceForegroundService.ACTION_READY); addAction(VoiceForegroundService.ACTION_TEXT)
                 addAction(VoiceForegroundService.ACTION_ERROR); addAction(VoiceForegroundService.ACTION_STOPPED)
                 addAction(VoiceForegroundService.ACTION_BACKGROUND_ANSWER)
+                addAction(VoiceForegroundService.ACTION_SENSOR_WAKE)
             }
             ContextCompat.registerReceiver(this,voiceReceiver,filter,ContextCompat.RECEIVER_NOT_EXPORTED)
             voiceReceiverRegistered=true
         }
         sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sensorManager.registerListener(sensorListener,it,SensorManager.SENSOR_DELAY_NORMAL) }
         sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensorManager.registerListener(sensorListener,it,SensorManager.SENSOR_DELAY_NORMAL) }
+        handler.removeCallbacks(ticker)
+        handler.post(ticker)
         val answer=prefs.getString(VoiceForegroundService.KEY_PENDING_ANSWER,null)
         if(answer!=null) {
             response.text=answer
@@ -623,6 +639,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onPause() {
         resumed=false; sensorManager.unregisterListener(sensorListener)
+        handler.removeCallbacks(ticker)
         prefs.edit().putBoolean(VoiceForegroundService.KEY_APP_VISIBLE,false).apply()
         listening=false
         if(voiceReceiverRegistered) { unregisterReceiver(voiceReceiver); voiceReceiverRegistered=false }

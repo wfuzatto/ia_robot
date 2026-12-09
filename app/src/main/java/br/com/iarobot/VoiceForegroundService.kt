@@ -7,14 +7,23 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.SystemClock
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import java.io.File
+import java.time.LocalTime
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
+import kotlin.math.sqrt
 
 /** Keeps the single local Vosk microphone stream alive while the screen is off. */
 class VoiceForegroundService : Service() {
@@ -24,6 +33,51 @@ class VoiceForegroundService : Service() {
     private var directListenUntil = 0L
     private val inferenceBusy = AtomicBoolean(false)
     private var stopped = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val sensorManager by lazy { getSystemService(SENSOR_SERVICE) as SensorManager }
+    private var hasLightSensor = false
+    private var lightLux = 0f
+    private var lastAcceleration = 0f
+    private var lastShakeAt = 0L
+    private var awakeOverrideUntil = 0L
+    private var sleeping = false
+    private val sensorListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            if (isAppVisible()) return
+            val now = SystemClock.elapsedRealtime()
+            if (event.sensor.type == Sensor.TYPE_LIGHT) {
+                lightLux = event.values.firstOrNull() ?: 0f
+                if (sleeping && lightLux >= 20f) wakeFromSensor("A luz acendeu")
+            } else if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+                val magnitude = sqrt(event.values[0] * event.values[0] + event.values[1] * event.values[1] + event.values[2] * event.values[2])
+                val movement = if (lastAcceleration == 0f) 0f else abs(magnitude - lastAcceleration)
+                lastAcceleration = magnitude
+                if (movement > 6.0f && now - lastShakeAt > 1200L) {
+                    lastShakeAt = now
+                    if (sleeping) wakeFromSensor("Senti um chacoalhão")
+                    else recordBackgroundShake()
+                }
+            }
+        }
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+    private val sleepTicker = object : Runnable {
+        override fun run() {
+            if (!isAppVisible() && shouldSleepNow()) setServiceSleeping(true, "Dormindo · luz ou chacoalhão me acordam")
+            else if (!isAppVisible() && sleeping && (!isNight() || (hasLightSensor && lightLux >= 20f))) wakeFromSensor("Já amanheceu")
+            handler.postDelayed(this, 30_000L)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val prefs = getSharedPreferences("robot", MODE_PRIVATE)
+        sleeping = prefs.getBoolean("sleeping", false)
+        hasLightSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT) != null
+        sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sensorManager.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensorManager.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        handler.post(sleepTicker)
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -31,6 +85,7 @@ class VoiceForegroundService : Service() {
         when (intent?.action) {
             ACTION_STOP -> { stopVoice(); broadcast(ACTION_STOPPED); stopSelf(); return START_NOT_STICKY }
             ACTION_PAUSE -> {
+                if (!hasMicrophonePermission()) { stopSelf(); return START_NOT_STICKY }
                 paused = true
                 pauseRequested = true
                 ensureForeground("Dormindo ou pensando · microfone pausado")
@@ -38,8 +93,26 @@ class VoiceForegroundService : Service() {
                 getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("voiceCapturing", false).apply()
                 updateNotification("Dormindo ou pensando · microfone pausado")
             }
+            ACTION_SLEEP -> {
+                if (!hasMicrophonePermission()) { stopSelf(); return START_NOT_STICKY }
+                ensureForeground("Dormindo · luz ou chacoalhão me acordam")
+                setServiceSleeping(true, "Dormindo · luz ou chacoalhão me acordam")
+            }
+            ACTION_WAKE -> {
+                if (!hasMicrophonePermission()) { stopSelf(); return START_NOT_STICKY }
+                ensureForeground("Acordei! Qual é a boa?")
+                wakeFromSensor("Acordei! Qual é a boa?", force = true)
+            }
             ACTION_RESUME, ACTION_START, null -> {
                 stopped = false
+                if (sleeping || getSharedPreferences("robot", MODE_PRIVATE).getBoolean("sleeping", false)) {
+                    sleeping = true
+                    paused = true
+                    pauseRequested = true
+                    ensureForeground("Dormindo · luz ou chacoalhão me acordam")
+                    voice?.pause()
+                    return START_STICKY
+                }
                 if (inferenceBusy.get()) {
                     pauseRequested = false
                     ensureForeground("Preparando uma resposta local…")
@@ -86,6 +159,8 @@ class VoiceForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        sensorManager.unregisterListener(sensorListener)
         stopVoice()
         super.onDestroy()
     }
@@ -142,6 +217,77 @@ class VoiceForegroundService : Service() {
     }
 
     private fun isAppVisible() = getSharedPreferences("robot", MODE_PRIVATE).getBoolean(KEY_APP_VISIBLE, false)
+
+    private fun hasMicrophonePermission() = ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun isNight() = LocalTime.now().hour >= 22 || LocalTime.now().hour < 6
+
+    private fun shouldSleepNow() = isNight() && (!hasLightSensor || lightLux < 20f) && SystemClock.elapsedRealtime() >= awakeOverrideUntil
+
+    private fun setServiceSleeping(value: Boolean, message: String) {
+        if (sleeping == value) return
+        sleeping = value
+        paused = value
+        pauseRequested = value
+        getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("sleeping", value).apply()
+        if (value) {
+            voice?.pause()
+            getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("voiceCapturing", false).apply()
+            updateNotification(message)
+        } else {
+            resumeVoiceCapture()
+            updateNotification(message)
+        }
+    }
+
+    private fun wakeFromSensor(message: String, force: Boolean = false) {
+        if (sleeping) {
+            val prefs = getSharedPreferences("robot", MODE_PRIVATE)
+            val now = SystemClock.uptimeMillis()
+            val companion = CompanionState(
+                now,
+                prefs.getInt("dailyMood", 65),
+                prefs.getInt("dailyAnnoyances", 0),
+                prefs.getLong("dailyMoodUpdatedAt", System.currentTimeMillis()),
+                prefs.getString("dailyMoodEvents", "").orEmpty(),
+                prefs.getLong("dailyLastConversationAt", System.currentTimeMillis())
+            )
+            companion.wakeHappy(now)
+            persistMood(prefs, companion)
+            awakeOverrideUntil = SystemClock.elapsedRealtime() + 300_000L
+            setServiceSleeping(false, message)
+            broadcast(ACTION_SENSOR_WAKE, message)
+        } else if (force || !isNight() || lightLux >= 20f) {
+            awakeOverrideUntil = SystemClock.elapsedRealtime() + 300_000L
+            paused = false
+            pauseRequested = false
+            getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("sleeping", false).apply()
+            resumeVoiceCapture()
+            updateNotification(message)
+            broadcast(ACTION_SENSOR_WAKE, message)
+        }
+    }
+
+    private fun recordBackgroundShake() {
+        val prefs = getSharedPreferences("robot", MODE_PRIVATE)
+        val now = SystemClock.uptimeMillis()
+        val companion = CompanionState(
+            now,
+            prefs.getInt("dailyMood", 65),
+            prefs.getInt("dailyAnnoyances", 0),
+            prefs.getLong("dailyMoodUpdatedAt", System.currentTimeMillis()),
+            prefs.getString("dailyMoodEvents", "").orEmpty(),
+            prefs.getLong("dailyLastConversationAt", System.currentTimeMillis())
+        )
+        companion.wake(now)
+        persistMood(prefs, companion)
+        updateNotification("Ops, senti o chacoalhão! Tô acordado")
+    }
+
+    private fun resumeVoiceCapture() {
+        if (voice != null) voice?.resume()
+        else onStartCommand(Intent(this, VoiceForegroundService::class.java).setAction(ACTION_RESUME), 0, 0)
+    }
 
     private fun showListeningNotification(prefs: android.content.SharedPreferences) {
         val answer = prefs.getString(KEY_PENDING_ANSWER, null)
@@ -266,12 +412,15 @@ class VoiceForegroundService : Service() {
         const val ACTION_START = "br.com.iarobot.voice.START"
         const val ACTION_RESUME = "br.com.iarobot.voice.RESUME"
         const val ACTION_PAUSE = "br.com.iarobot.voice.PAUSE"
+        const val ACTION_SLEEP = "br.com.iarobot.voice.SLEEP"
+        const val ACTION_WAKE = "br.com.iarobot.voice.WAKE"
         const val ACTION_STOP = "br.com.iarobot.voice.STOP"
         const val ACTION_READY = "br.com.iarobot.voice.READY"
         const val ACTION_TEXT = "br.com.iarobot.voice.TEXT"
         const val ACTION_ERROR = "br.com.iarobot.voice.ERROR"
         const val ACTION_STOPPED = "br.com.iarobot.voice.STOPPED"
         const val ACTION_BACKGROUND_ANSWER = "br.com.iarobot.voice.BACKGROUND_ANSWER"
+        const val ACTION_SENSOR_WAKE = "br.com.iarobot.voice.SENSOR_WAKE"
         const val EXTRA_MESSAGE = "message"
         const val KEY_APP_VISIBLE = "voiceAppVisible"
         const val KEY_PENDING_COMMAND = "voicePendingCommand"
