@@ -45,6 +45,11 @@ class BehaviorTest {
         assertEquals("me faz rir",command)
         assertTrue(Behavior.quickReply(command!!)!!.isNotBlank())
     }
+    @Test fun targetWakePhraseStillRoutesWhenVoskDropsTheEiPrefix() {
+        val command = Behavior.commandForListening("nilo me faz rir","Nilo",false)
+        assertEquals("me faz rir",command)
+        assertTrue(Behavior.quickReply(command!!)!!.isNotBlank())
+    }
     @Test fun jokesHaveAnImmediateOfflineReplyWhileTheModelLoads() {
         assertTrue(Behavior.quickReply("Nilo, conta uma piada curta")!!.isNotBlank())
         assertTrue(Behavior.quickReply("me conta uma piada")!!.isNotBlank())
@@ -55,3 +60,4 @@ class BehaviorTest {
         assertTrue(Behavior.scriptedReply("qualquer pergunta nova").contains("tô aqui"))
     }
 }
+

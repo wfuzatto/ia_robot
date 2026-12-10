@@ -1,6 +1,6 @@
 # IA Robot — Android offline
 
-Protótipo Preview 0.1.59 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robôs de companhia, sem atuadores externos. **Ainda não é uma versão final validada em uso prolongado.**
+Protótipo Preview 0.1.60 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robôs de companhia, sem atuadores externos. **Ainda não é uma versão final validada em uso prolongado.**
 
 ## Compilar
 - Android Studio com JDK 17, SDK 35, NDK 27.2.12479018 e CMake 3.22.1.
@@ -8,7 +8,7 @@ Protótipo Preview 0.1.59 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado 
 - Use **Release** para medir velocidade. O APK Debug deixa a inferência C++ sem otimizações de produção.
 - Abra a raiz no Android Studio e sincronize. A primeira compilação baixa dependências e o código llama.cpp fixado por SHA.
 - APK: `app/build/outputs/apk/release/app-release.apk`.
-- GitHub Actions: workflow Android CI produz APKs Release e Preview. O Preview usa o identificador `br.com.iarobot.preview` e pode ser instalado ao lado da versão normal sem remover seus dados; preferências e modelo importado são separados. A variante `previewModesVoice` do Preview 0.1.59 usa `br.com.iarobot.preview159`, mantendo os Previews anteriores e seus dados intactos.
+- GitHub Actions: workflow Android CI produz APKs Release e Preview. O Preview usa o identificador `br.com.iarobot.preview` e pode ser instalado ao lado da versão normal sem remover seus dados; preferências e modelo importado são separados. A variante `previewModesVoice` do Preview 0.1.60 usa `br.com.iarobot.preview160`, mantendo os Previews anteriores e seus dados intactos.
 - Atualizações instaláveis precisam ser assinadas sempre pela mesma chave privada. Sem essa chave, o CI usa a chave Debug temporária apenas para testes descartáveis. Crie uma chave local com `keytool -genkeypair -keystore ia-robot-release.jks -alias ia-robot -keyalg RSA -keysize 4096 -validity 10000` e cadastre no GitHub Actions os secrets `IA_ROBOT_RELEASE_KEYSTORE_BASE64`, `IA_ROBOT_RELEASE_STORE_PASSWORD`, `IA_ROBOT_RELEASE_KEY_ALIAS` e `IA_ROBOT_RELEASE_KEY_PASSWORD`. Nunca envie o keystore ou senhas ao repositório nem os perca; um APK assinado por outra chave não atualiza o app instalado.
 - A instalação exige Android com ABI arm64-v8a. Confirme com `adb shell getprop ro.product.cpu.abilist`.
 
@@ -43,7 +43,7 @@ Protótipo Preview 0.1.59 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado 
 - O GGUF Qwen3-0.6B Q4_K_M gerou texto offline. No Preview 0.1.42 do Moto G06, uma amostra de 20 tokens registrou TTFT de 3,622 s e 11,78 tokens/s, com 1.274 MB de RAM livre, bateria a 28 °C e estado térmico 0. A configuração usa KleidiAI arm64 e instruções ARMv8.2-A dotprod/FP16 confirmadas no G06, lote do prompt 128, duas threads de geração, quatro threads de prompt, contexto 512 e limite de 48 tokens. A amostra curta não garante velocidade constante.
 - O teste prolongado ainda precisa confirmar palavra de chamada com a tela apagada, descarte de conversa alheia, ruído ambiente, consumo de bateria e disputa de CPU/RAM com o GGUF. A captura continua durante a inferência e pausa para TTS e sono; a câmera fica desligada enquanto o GGUF gera tokens.
 - A voz de saída local também pode ser usada com a tela apagada se o Moto tiver uma voz portuguesa instalada. Medir CPU, RAM e bateria durante as respostas faladas no segundo plano; a voz inspirada no TARS segue adiada.
-- O Preview 0.1.59 inclui extração de relações familiares, seleção de fatos conforme a pergunta, revisão do que foi aprendido e resposta direta para perguntas factuais. Respostas programadas também entram no diário com a LLM desligada. A chamada acústica no Moto G06 ainda precisa de validação humana.
+- O Preview 0.1.59 inclui extração de relações familiares, seleção de fatos conforme a pergunta, revisão do que foi aprendido e resposta direta para perguntas factuais. Respostas programadas também entram no diário com a LLM desligada. O Preview 0.1.60 acrescenta um pico RMS rolante de 5 segundos para que **Dados** ainda mostre a fala depois que o nível instantâneo volta ao silêncio. A chamada acústica no Moto G06 ainda precisa de validação humana.
 - O aprendizado automático é intencionalmente conservador: só guarda fatos quando reconhece frases explícitas em português, por regras locais. Ainda não resume histórias longas, aprende fatos implícitos nem altera o próprio modelo; emoções e rotina de tamagotchi são regras leves.
 - Contexto e formato de prompt são específicos dos Qwen de texto; outros GGUFs não são garantidos. Não usar VLM ou projector.
 - A escuta em segundo plano funciona enquanto o serviço permanece ativo; palavra de chamada, sensores de sono, consumo de bateria e operação 24/7 ainda precisam de validação prolongada no Moto G06.
@@ -57,4 +57,5 @@ Protótipo Preview 0.1.59 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado 
 - https://alphacephei.com/vosk/models
 - https://developer.android.com/reference/android/speech/SpeechRecognizer
 - https://developers.google.com/ml-kit/vision/face-detection/android
+
 

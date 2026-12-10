@@ -144,8 +144,6 @@
 - Benchmark Release no Qwen3-0.6B Q4_K_M: 29 tokens, TTFT 2,586 s, total 4,932 s e 11,94 tokens/s. Após o benchmark, PSS de 941 MB, RAM livre em torno de 1,3 GB, câmera inativa, bateria a 28 °C; a leitura térmica separada reportou SoC a 41,5 °C e estado térmico 0.
 - A chamada com voz humana ainda não foi validada nesta instalação. O teste sintético do PC deixou o RMS em 0% e não verifica a rota acústica até o telefone.
 
-
-
 ## Memória direta e Preview 0.1.59 — Moto G06, 2026-12-10
 - GitHub Actions run [48572942465](https://github.com/wfuzatto/ia_robot/actions/runs/48572942465) passou em `:app:testDebugUnitTest`, `:app:assembleRelease` e nas sete variantes Preview. Artefato `16417468891`.
 - Instalado como `br.com.iarobot.preview159`, versão `0.1.59-preview-0.1.59`. O Preview 0.1.58 foi parado com `am force-stop`, sem desinstalar e sem apagar seus dados; os demais pacotes foram preservados.
@@ -153,3 +151,12 @@
 - Nilo guardou “Ana”, “Santos” e “samba”; ao perguntar “Qual cidade eu moro?”, respondeu “Você me contou que mora em Santos.” com o estado “Lembrei de você · memória local”, sem geração do GGUF. A tela **Ver o que aprendi** exibiu os três fatos.
 - O histórico e os fatos sintéticos foram apagados; a tela confirmou que não há fatos nem bordões. O GGUF ficou carregado.
 - A gravação `VOICE_RECOGNITION` do `.preview159` ficou ativa e `silenced:false`; a tela voltou a **Escutando**. Ainda não houve fala humana para validar RMS, transcrição parcial/final ou resposta acústica. Não considerar a chamada por voz aprovada até esse teste.
+
+## Pico de sinal e decodificação Vosk — Preview 0.1.60
+- O diagnóstico **Dados** mantém por 5 segundos o maior nível RMS visto, junto com o nível instantâneo. Guarda só cinco amostras pequenas de nível/horário; não grava nem guarda áudio.
+- Extraí o mesmo modelo português do APK 0.1.59 e testei localmente com voz SAPI pt-BR a 16 kHz: “Ei, Nilo, me faz rir” foi decodificado como “nilo me faz rir” (o prefixo “Ei” caiu), forma que o roteador já aceita. A frase sem o nome do robô continua sendo descartada.
+- Reproduzir a amostra sintética nos alto-falantes do PC enquanto o Moto escutava gerou transcrições incorretas (“ano novo”, “leiam”/“mim”) e não uma resposta. O RMS já estava em 0% quando os dados foram consultados; a posição do telefone e a qualidade da rota PC → microfone não foram medidas.
+- O Preview 0.1.60 também cobre por teste unitário a janela de pico de cinco segundos e a rota da transcrição “nilo me faz rir”. Ainda falta uma pessoa dizer a chamada perto do Moto G06 para confirmar reconhecimento e resposta no uso real.
+
+
+

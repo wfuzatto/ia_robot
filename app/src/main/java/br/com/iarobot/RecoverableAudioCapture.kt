@@ -183,17 +183,47 @@ internal object AudioSignalLevel {
     }
 }
 
-/** Keeps only the last signal meter value in memory; no audio or transcript is retained here. */
+/** Keeps a short rolling window of signal levels only; audio and transcripts are never retained here. */
+internal class AudioPeakWindow(private val windowMs: Long = 5_000L) {
+    private data class Sample(val atWallMs: Long, val percent: Int)
+    private val samples = java.util.ArrayDeque<Sample>()
+
+    @Synchronized fun record(level: Int, atWallMs: Long) {
+        prune(atWallMs)
+        samples.addLast(Sample(atWallMs, level.coerceIn(0, 100)))
+    }
+
+    @Synchronized fun recentPeakPercent(nowWallMs: Long): Int {
+        prune(nowWallMs)
+        var peak = 0
+        for (sample in samples) peak = maxOf(peak, sample.percent)
+        return peak
+    }
+
+    private fun prune(nowWallMs: Long) {
+        while (samples.isNotEmpty() && nowWallMs - samples.peekFirst().atWallMs > windowMs) {
+            samples.removeFirst()
+        }
+    }
+}
+
+/** Keeps recent signal-meter metadata only; no audio or transcript is retained here. */
 internal object AudioCaptureDiagnostics {
+    private val peakWindow = AudioPeakWindow()
+
     @Volatile var lastReadAtWallMs: Long = 0L
         private set
     @Volatile var levelPercent: Int = 0
         private set
 
     fun update(level: Int) {
+        val now = System.currentTimeMillis()
         levelPercent = level.coerceIn(0, 100)
-        lastReadAtWallMs = System.currentTimeMillis()
+        lastReadAtWallMs = now
+        peakWindow.record(levelPercent, SystemClock.elapsedRealtime())
     }
+
+    fun recentPeakPercent(nowElapsedMs: Long = SystemClock.elapsedRealtime()): Int = peakWindow.recentPeakPercent(nowElapsedMs)
 }
 
 internal object AudioCaptureHealth {
@@ -202,3 +232,4 @@ internal object AudioCaptureHealth {
         return lastKnownProgress > 0L && now >= lastKnownProgress && now - lastKnownProgress > timeoutMs
     }
 }
+
