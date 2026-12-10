@@ -673,9 +673,11 @@ class MainActivity : ComponentActivity() {
             status.text=if(allowVoiceWhileLoading) "Carregando cérebro · pode me chamar" else "Ouvi: ${transcript.take(48)} · diga Ei, "+prefs.getString("name","Nilo")
             listening=true
         } else if(command.isBlank()) {
+            directListenWindow.arm()
+            scheduleDirectListenTimeout()
             voiceRetryDelay=500L
             showTransientReaction("Tô aqui. Manda a boa.")
-            status.text="Ouvindo você"
+            status.text="Pode falar em até 8 segundos"
             speak(response.text.toString())
         } else { voiceRetryDelay=500L; ask(command) }
     }
