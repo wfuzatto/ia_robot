@@ -95,9 +95,10 @@ class MainActivity : ComponentActivity() {
     private val directListenWindow=DirectListenWindow(DIRECT_LISTEN_WINDOW_MS)
     private val directListenTimeout=Runnable {
         if(directListenWindow.expire(SystemClock.uptimeMillis())) {
-            if(resumed && voiceEnabled && !sleeping && listening) status.text="Escutando — diga Ei, "+prefs.getString("name","Nilo")
+            if(resumed) restoreVoiceStandbyStatus()
         }
     }
+    private var temporaryStatusGeneration=0L
     private var resumed=false
     private var resumeCameraAfterInference=false
     private var lightLux=0f
@@ -675,6 +676,21 @@ class MainActivity : ComponentActivity() {
         directListenWindow.close()
         handler.removeCallbacks(directListenTimeout)
     }
+    private fun restoreVoiceStandbyStatus() {
+        if(!::status.isInitialized) return
+        val now=SystemClock.uptimeMillis()
+        status.text=VoiceStandbyStatus.text(
+            prefs.getString("name","Nilo").orEmpty(), mode, sleeping, voiceEnabled, listening,
+            directListenWindow.isOpen(now), directListenWindow.remainingMs(now)
+        )
+    }
+    private fun showTemporaryVoiceStatus(message:String, durationMs:Long=1_800L) {
+        val generation=++temporaryStatusGeneration
+        status.text=message
+        handler.postDelayed({
+            if(generation==temporaryStatusGeneration && resumed && !busy && !speaking) restoreVoiceStandbyStatus()
+        },durationMs)
+    }
     private fun listen() {
         if(mode!=CompanionMode.IA || !voiceEnabled || !resumed || dead || (busy && !allowVoiceWhileLoading) || listening || speaking || sleeping || shouldSleepNow(SystemClock.uptimeMillis())) return
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) { microphonePermission.launch(Manifest.permission.RECORD_AUDIO); return }
@@ -689,15 +705,17 @@ class MainActivity : ComponentActivity() {
         val command=Behavior.commandForListening(transcript,prefs.getString("name","Nilo").orEmpty(),direct)
         if(direct && command!=null) clearDirectListen()
         if(command==null) {
-            status.text=if(allowVoiceWhileLoading) "Carregando cérebro · pode me chamar" else "Escutando — diga Ei, "+prefs.getString("name","Nilo")
             listening=true
+            showTemporaryVoiceStatus(
+                if(allowVoiceWhileLoading) "Frase sem chamada · cérebro carregando" else "Frase sem chamada · continue com Ei, Nilo"
+            )
         } else if(command.isBlank()) {
             directListenWindow.arm()
             scheduleDirectListenTimeout()
             voiceRetryDelay=500L
             showTransientReaction("Tô aqui. Manda a boa.")
             status.text="Pode falar em até 15 segundos"
-            speak(response.text.toString())
+            speak("Tô aqui. Manda a boa.")
         } else { voiceRetryDelay=500L; ask(command) }
     }
     private fun scheduleListen(delay:Long=voiceRetryDelay) {
@@ -731,13 +749,19 @@ class MainActivity : ComponentActivity() {
             speaking=false
             face.expression=Expression.NORMAL
             acceptVoiceResults()
+            restoreVoiceStandbyStatus()
             scheduleListen(300)
         }
     }
     private fun speak(text:String) {
         handler.removeCallbacks(listenAgain)
         if(mode==CompanionMode.TAMAGOTCHI) { playCompanionTone(); return }
-        if(!ttsReady) { status.append(" · voz local não instalada"); scheduleListen(300); return }
+        if(!ttsReady) {
+            status.text="Resposta em texto · voz local não instalada"
+            scheduleListen(300)
+            handler.postDelayed({ if(resumed && !busy && !speaking) restoreVoiceStandbyStatus() },2_000L)
+            return
+        }
         pauseVoiceForResponse()
         val utteranceId="reply-${++replySequence}"
         activeReplyUtterance=utteranceId

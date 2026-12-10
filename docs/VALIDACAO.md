@@ -215,3 +215,10 @@
 - Importei `Qwen3-0.6B-Q4_K_M.gguf` (484.220.320 bytes; 461 MiB pelo painel **Dados**) de Downloads. Após `am force-stop` e nova abertura, o modelo foi recarregado automaticamente; o benchmark executou novamente. PSS observado: 973.669 KiB; RAM disponível: 1.341 MB.
 - Benchmark inicial: 11 tokens, TTFT 2.967 ms, total 3.849 ms, 11,34 tokens/s. Após reabrir o app: 11 tokens, TTFT 3.744 ms, total 4.669 ms, 10,81 tokens/s. A câmera não estava autorizada nem em uso durante esses ensaios.
 - O painel **Dados** mostrou Vosk pronto e captura ativa, mas RMS ambiente de 0,04%, pico de 0,05% e nenhuma hipótese parcial/final. Isso não valida reconhecimento falado; a chamada humana ainda precisa confirmar que “Ei, Nilo, me faz rir” produz transcrição e resposta.
+
+### Preview 0.1.66 — retorno ao standby após resposta — 2026-12-10
+- O diagnóstico do `.preview165` no Moto G06 confirmou uma única captura `VOICE_RECOGNITION`, ativa e `silenced:false`; o painel **Dados** mostrou RMS ambiente de 0,04%, pico de 0,05% e nenhuma hipótese parcial/final durante a inspeção. A sessão do microfone continuava aberta, mas não havia fala humana para testar nessa leitura.
+- Corrigido o rótulo que permanecia nos números do benchmark depois de uma resposta: o fim da fala agora restaura “Escutando” ou o estado apropriado (janela de **Falar**, Tamagotchi ou sono). Sem voz TTS local, a resposta em texto continua visível e o status retorna ao standby após dois segundos.
+- Uma frase reconhecida sem chamada mostra por 1,8 s “Frase sem chamada”, depois volta ao standby; ela continua sem acionar resposta ou inferência. O aviso “Tô aqui. Manda a boa.” da janela de **Falar** agora usa o texto correto em TTS.
+- Testes unitários novos verificam o retorno a **Escutando**, a preservação da janela manual e a prioridade de sono/Tamagotchi.
+- A variante usa `br.com.iarobot.preview166` (versionCode 67), instalada ao lado dos outros pacotes para preservar modelo e dados anteriores. Compilação/CI e ensaio no aparelho ainda pendentes nesta revisão; a chamada falada por uma pessoa segue necessária para validar a rota acústica.
