@@ -1,6 +1,13 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(iarobot LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
+# Android Gradle selects RelWithDebInfo for Release native variants; make production optimization explicit.
+string(APPEND CMAKE_C_FLAGS_RELEASE " -O3")
+string(APPEND CMAKE_CXX_FLAGS_RELEASE " -O3")
+string(APPEND CMAKE_C_FLAGS_RELWITHDEBINFO " -O3")
+string(APPEND CMAKE_CXX_FLAGS_RELWITHDEBINFO " -O3")
+message(STATUS "IA Robot C++ Release flags: ${CMAKE_CXX_FLAGS_RELEASE}")
+message(STATUS "IA Robot C++ RelWithDebInfo flags: ${CMAKE_CXX_FLAGS_RELWITHDEBINFO}")
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
