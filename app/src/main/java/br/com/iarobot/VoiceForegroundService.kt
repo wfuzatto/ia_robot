@@ -30,6 +30,7 @@ class VoiceForegroundService : Service() {
     private var voice: ContinuousVoice? = null
     private var paused = false
     private var pauseRequested = false
+    @Volatile private var suppressVoiceResults = false
     private var directListenUntil = 0L
     private val inferenceBusy = AtomicBoolean(false)
     private var stopped = false
@@ -89,6 +90,8 @@ class VoiceForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> { cancelCaptureRecovery(); stopVoice(); broadcast(ACTION_STOPPED); stopSelf(); return START_NOT_STICKY }
+            ACTION_SUPPRESS_RESULTS -> suppressVoiceResults = true
+            ACTION_ACCEPT_RESULTS -> suppressVoiceResults = false
             ACTION_PAUSE -> {
                 cancelCaptureRecovery()
                 if (!hasMicrophonePermission()) { stopSelf(); return START_NOT_STICKY }
@@ -113,6 +116,7 @@ class VoiceForegroundService : Service() {
             ACTION_RESUME, ACTION_START, null -> {
                 handler.removeCallbacks(captureRetry)
                 stopped = false
+                suppressVoiceResults = false
                 if (sleeping || getSharedPreferences("robot", MODE_PRIVATE).getBoolean("sleeping", false)) {
                     cancelCaptureRecovery()
                     sleeping = true
@@ -142,6 +146,7 @@ class VoiceForegroundService : Service() {
                         broadcast(ACTION_READY)
                     }
                     override fun onText(text: String) {
+                        if (suppressVoiceResults) return
                         broadcast(ACTION_TEXT, text)
                         val prefs = getSharedPreferences("robot", MODE_PRIVATE)
                         val name = prefs.getString("name", "Nilo").orEmpty()
@@ -477,6 +482,8 @@ class VoiceForegroundService : Service() {
         const val ACTION_START = "br.com.iarobot.voice.START"
         const val ACTION_RESUME = "br.com.iarobot.voice.RESUME"
         const val ACTION_PAUSE = "br.com.iarobot.voice.PAUSE"
+        const val ACTION_SUPPRESS_RESULTS = "br.com.iarobot.voice.SUPPRESS_RESULTS"
+        const val ACTION_ACCEPT_RESULTS = "br.com.iarobot.voice.ACCEPT_RESULTS"
         const val ACTION_SLEEP = "br.com.iarobot.voice.SLEEP"
         const val ACTION_WAKE = "br.com.iarobot.voice.WAKE"
         const val ACTION_STOP = "br.com.iarobot.voice.STOP"
