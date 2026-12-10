@@ -331,7 +331,7 @@ class VoiceForegroundService : Service() {
         val text = when {
             answer != null -> "Nilo: $answer"
             pending != null -> "Ouvi seu pedido · abra o app e importe o GGUF"
-            else -> "Escutando offline · toque para abrir"
+            else -> "Escutando offline · diga Ei, ${prefs.getString("name", "Nilo")}"
         }
         updateNotification(text)
     }

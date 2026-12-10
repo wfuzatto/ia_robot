@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
         private val worker = LocalBrainRuntime.worker
         private const val MESS_CADENCE_VERSION = 1
         private const val MESS_INTERVAL_MS = 24 * 60 * 60 * 1_000L
+        private const val DIRECT_LISTEN_WINDOW_MS = 8_000L
     }
     private val cameraWorker = Executors.newSingleThreadExecutor()
     private val handler=Handler(Looper.getMainLooper())
@@ -79,7 +80,12 @@ class MainActivity : ComponentActivity() {
     private var voiceReceiverRegistered=false
     private var listening=false
     private var voiceEnabled=true
-    private var directListenOnce=false
+    private val directListenWindow=DirectListenWindow(DIRECT_LISTEN_WINDOW_MS)
+    private val directListenTimeout=Runnable {
+        if(directListenWindow.expire(SystemClock.uptimeMillis())) {
+            if(resumed && voiceEnabled && !sleeping && listening) status.text="Escutando — diga Ei, "+prefs.getString("name","Nilo")
+        }
+    }
     private var resumed=false
     private var resumeCameraAfterInference=false
     private var lightLux=0f
@@ -161,7 +167,7 @@ class MainActivity : ComponentActivity() {
                 LocalBrainRuntime.load(modelFile, forceReload=true)
                 ui {
                     ready=true; busy=false; loadingModel=false
-                    status.text=if(listening) "Escutando — chame "+prefs.getString("name","Nilo") else "Modelo pronto · iniciando escuta"
+                    status.text=if(listening) "Escutando — diga Ei, "+prefs.getString("name","Nilo") else "Modelo pronto · iniciando escuta"
                     face.expression=Expression.HAPPY
                     val pending=pendingQuestion; pendingQuestion=null
                     if(pending!=null) ask(pending) else scheduleListen(500)
@@ -184,10 +190,11 @@ class MainActivity : ComponentActivity() {
             when(intent.action) {
                 VoiceForegroundService.ACTION_READY -> if(voiceEnabled && resumed && (!busy || allowVoiceWhileLoading) && !sleeping) {
                     listening=true; face.expression=Expression.LISTENING
+                    if(directListenWindow.isOpen(SystemClock.uptimeMillis())) scheduleDirectListenTimeout()
                     status.text=when {
-                        directListenOnce -> "Fale agora"
+                        directListenWindow.isOpen(SystemClock.uptimeMillis()) -> "Fale agora"
                         allowVoiceWhileLoading -> "Carregando cérebro · pode me chamar"
-                        else -> "Escutando — chame "+prefs.getString("name","Nilo")
+                        else -> "Escutando — diga Ei, "+prefs.getString("name","Nilo")
                     }
                 }
                 VoiceForegroundService.ACTION_TEXT -> {
@@ -195,9 +202,9 @@ class MainActivity : ComponentActivity() {
                     if(voiceEnabled && resumed && !speaking && !sleeping) {
                         if(!busy || allowVoiceWhileLoading) processRecognizedSpeech(text)
                         else if(!loadingModel) {
-                            val direct=directListenOnce
+                            val direct=directListenWindow.isOpen(SystemClock.uptimeMillis())
                             val command=Behavior.commandForListening(text,prefs.getString("name","Nilo").orEmpty(),direct)
-                            if(direct && command!=null) directListenOnce=false
+                            if(direct && command!=null) clearDirectListen()
                             if(!command.isNullOrBlank()) {
                                 val current=pendingQuestion
                                 if(current==null || (command.length>current.length && command.startsWith(current, ignoreCase=true))) {
@@ -255,7 +262,7 @@ class MainActivity : ComponentActivity() {
             }
             if(hideFaceUntil>0L && now>=hideFaceUntil) {
                 hideFaceUntil=0L
-                if(status.text.startsWith("Nilo se escondeu")) status.text="Escutando — chame "+prefs.getString("name","Nilo")
+                if(status.text.startsWith("Nilo se escondeu")) status.text="Escutando — diga Ei, "+prefs.getString("name","Nilo")
             }
             face.hidden=now<hideFaceUntil
             dailyMoodLabel.text="Humor 24h · ${dailyMood.label} · ${dailyMood.score}% · incômodos ${dailyMood.annoyances}"
@@ -330,7 +337,8 @@ class MainActivity : ComponentActivity() {
         controls=LinearLayout(this).apply { gravity=Gravity.CENTER; orientation=LinearLayout.HORIZONTAL; setPadding(dp(6),0,dp(6),dp(8)) }
         button("Falar"){
             voiceEnabled=true
-            directListenOnce=true
+            handler.removeCallbacks(directListenTimeout)
+            directListenWindow.arm()
             listening=false
             voiceRetryDelay=500L
             if(sleeping) { awakeOverrideUntil=SystemClock.uptimeMillis()+300_000L; setSleeping(false) }
@@ -403,7 +411,7 @@ class MainActivity : ComponentActivity() {
                     busy=false; loadingModel=false; allowVoiceWhileLoading=false; ready=true
                     val pending=pendingQuestion; pendingQuestion=null
                     if(pending!=null) ask(pending) else {
-                        status.text=if(listening) "Escutando — chame "+prefs.getString("name","Nilo") else "Modelo pronto · iniciando escuta"
+                        status.text=if(listening) "Escutando — diga Ei, "+prefs.getString("name","Nilo") else "Modelo pronto · iniciando escuta"
                         scheduleListen(500)
                     }
                 }
@@ -507,10 +515,20 @@ class MainActivity : ComponentActivity() {
         if(busy) LocalBrainRuntime.brain.cancel()
         voiceEnabled=false
         handler.removeCallbacks(listenAgain)
+        clearDirectListen()
         VoiceForegroundService.send(this,VoiceForegroundService.ACTION_STOP)
         listening=false; tts?.stop(); speaking=false
         face.expression=Expression.NORMAL
         status.text=if(busy) "Interrompendo..." else "Escuta pausada"
+    }
+    private fun scheduleDirectListenTimeout() {
+        directListenWindow.start(SystemClock.uptimeMillis())
+        handler.removeCallbacks(directListenTimeout)
+        handler.postDelayed(directListenTimeout,directListenWindow.remainingMs(SystemClock.uptimeMillis()))
+    }
+    private fun clearDirectListen() {
+        directListenWindow.close()
+        handler.removeCallbacks(directListenTimeout)
     }
     private fun listen() {
         if(!voiceEnabled || !resumed || dead || (busy && !allowVoiceWhileLoading) || listening || speaking || sleeping || shouldSleepNow(SystemClock.uptimeMillis())) return
@@ -522,12 +540,12 @@ class MainActivity : ComponentActivity() {
         VoiceForegroundService.send(this,VoiceForegroundService.ACTION_START)
     }
     private fun processRecognizedSpeech(transcript:String) {
-        val direct=directListenOnce
+        val direct=directListenWindow.isOpen(SystemClock.uptimeMillis())
         val command=Behavior.commandForListening(transcript,prefs.getString("name","Nilo").orEmpty(),direct)
-        if(direct && command!=null) directListenOnce=false
+        if(direct && command!=null) clearDirectListen()
         if(command==null) {
             setResponse("")
-            status.text=if(allowVoiceWhileLoading) "Carregando cérebro · pode me chamar" else "Escutando — chame "+prefs.getString("name","Nilo")
+            status.text=if(allowVoiceWhileLoading) "Carregando cérebro · pode me chamar" else "Escutando — diga Ei, "+prefs.getString("name","Nilo")
             listening=true
         } else if(command.isBlank()) {
             voiceRetryDelay=500L
