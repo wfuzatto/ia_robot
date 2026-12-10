@@ -83,6 +83,8 @@ class MainActivity : ComponentActivity() {
     private var voiceReceiverRegistered=false
     private var listening=false
     private var voiceEnabled=true
+    private var lastVoicePartial="(nenhum)"
+    private var lastVoiceFinal="(nenhum)"
     private val directListenWindow=DirectListenWindow(DIRECT_LISTEN_WINDOW_MS)
     private val directListenTimeout=Runnable {
         if(directListenWindow.expire(SystemClock.uptimeMillis())) {
@@ -201,6 +203,7 @@ class MainActivity : ComponentActivity() {
                 }
                 VoiceForegroundService.ACTION_TEXT -> {
                     val text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
+                    lastVoiceFinal=text.ifBlank { "(vazio)" }
                     if(voiceEnabled && resumed && !speaking && !sleeping) {
                         if(!busy || allowVoiceWhileLoading) processRecognizedSpeech(text)
                         else if(!loadingModel) {
@@ -216,6 +219,10 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
+                VoiceForegroundService.ACTION_PARTIAL -> if(mode==CompanionMode.IA && resumed && !busy && !speaking && !sleeping) {
+                    val text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
+                    if(text.isNotBlank()) { lastVoicePartial=text; status.text="Ouvindo: ${text.take(65)}" }
                 }
                 VoiceForegroundService.ACTION_BACKGROUND_ANSWER -> {
                     setResponse(intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty())
@@ -605,7 +612,7 @@ class MainActivity : ComponentActivity() {
         if(direct && command!=null) clearDirectListen()
         if(command==null) {
             setResponse("")
-            status.text=if(allowVoiceWhileLoading) "Carregando cérebro · pode me chamar" else "Escutando — diga Ei, "+prefs.getString("name","Nilo")
+            status.text=if(allowVoiceWhileLoading) "Carregando cérebro · pode me chamar" else "Ouvi: ${transcript.take(48)} · diga Ei, "+prefs.getString("name","Nilo")
             listening=true
         } else if(command.isBlank()) {
             voiceRetryDelay=500L
@@ -850,7 +857,7 @@ class MainActivity : ComponentActivity() {
         val temp=(battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,0) ?: 0)/10.0
         val thermal=if(Build.VERSION.SDK_INT>=29) (getSystemService(POWER_SERVICE) as PowerManager).currentThermalStatus.toString() else "n/d"
         val voiceMode="Vosk contínuo · serviço de microfone em primeiro plano"
-        val details="ABI: "+Build.SUPPORTED_ABIS.joinToString()+ "\nRAM disponível: "+info.availMem/1048576+" MB\nRAM total: "+info.totalMem/1048576+" MB\nModelo: "+modelFile.length()/1048576+" MB\nVoz: "+voiceMode+"\nModelo de voz pronto: "+prefs.getBoolean("voiceModelLoaded",false)+"\nCaptura ativa: "+prefs.getBoolean("voiceCapturing",false)+"\nTemperatura bateria: "+temp+" °C\nEstado térmico Android: "+thermal+"\nVoz TTS local: "+ttsReady+"\n"+lastMetrics
+        val details="ABI: "+Build.SUPPORTED_ABIS.joinToString()+ "\nRAM disponível: "+info.availMem/1048576+" MB\nRAM total: "+info.totalMem/1048576+" MB\nModelo: "+modelFile.length()/1048576+" MB\nVoz: "+voiceMode+"\nModelo de voz pronto: "+prefs.getBoolean("voiceModelLoaded",false)+"\nCaptura ativa: "+prefs.getBoolean("voiceCapturing",false)+"\nÚltima hipótese parcial: "+lastVoicePartial+"\nÚltima frase completa: "+lastVoiceFinal+"\nTemperatura bateria: "+temp+" °C\nEstado térmico Android: "+thermal+"\nVoz TTS local: "+ttsReady+"\n"+lastMetrics
         AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(details)
             .setNeutralButton("Benchmark"){_,_->ask("Diga em duas frases o que é um robô de companhia.")}.setPositiveButton("Fechar",null).show()
     }
@@ -866,7 +873,7 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putBoolean(VoiceForegroundService.KEY_APP_VISIBLE,true).apply()
         if(!voiceReceiverRegistered) {
             val filter=android.content.IntentFilter().apply {
-                addAction(VoiceForegroundService.ACTION_READY); addAction(VoiceForegroundService.ACTION_TEXT)
+                addAction(VoiceForegroundService.ACTION_READY); addAction(VoiceForegroundService.ACTION_TEXT); addAction(VoiceForegroundService.ACTION_PARTIAL)
                 addAction(VoiceForegroundService.ACTION_ERROR); addAction(VoiceForegroundService.ACTION_STOPPED)
                 addAction(VoiceForegroundService.ACTION_BACKGROUND_ANSWER)
                 addAction(VoiceForegroundService.ACTION_SENSOR_WAKE)

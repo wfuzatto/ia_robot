@@ -3,6 +3,7 @@ package br.com.iarobot
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
@@ -16,6 +17,7 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
         fun onLoading()
         fun onReady()
         fun onText(text: String)
+        fun onPartial(text: String)
         fun onError(error: String)
     }
 
@@ -29,6 +31,8 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
     private var closed = false
     private val captureGeneration = VoiceCaptureGeneration()
     private var activeCaptureGeneration = 0L
+    private var lastPartialAt = 0L
+    private var lastPartialText = ""
 
     val isModelLoaded: Boolean get() = model != null
     val isCapturing: Boolean get() = speech != null && requested
@@ -118,7 +122,7 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
             if (!capture.startListening(object : RecognitionListener {
                 override fun onResult(hypothesis: String) = deliver(hypothesis, generation)
                 override fun onFinalResult(hypothesis: String) = deliver(hypothesis, generation)
-                override fun onPartialResult(hypothesis: String) = Unit
+                override fun onPartialResult(hypothesis: String) = deliverPartial(hypothesis, generation)
                 override fun onError(error: Exception) = fail("Microfone local falhou: ${error.message ?: error.javaClass.simpleName}", generation)
                 override fun onTimeout() = Unit
             })) {
@@ -135,6 +139,17 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
         if (!isCurrentRequest(generation)) return
         val text = try { JSONObject(hypothesis).optString("text").trim() } catch (_: Exception) { "" }
         if (text.isNotBlank()) main.post { if (isCurrentRequest(generation)) listener.onText(text) }
+    }
+
+    private fun deliverPartial(hypothesis: String, generation: Long) {
+        if (!isCurrentRequest(generation)) return
+        val text = try { JSONObject(hypothesis).optString("partial").trim() } catch (_: Exception) { "" }
+        if (text.isBlank() || text == lastPartialText) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastPartialAt < 400L) return
+        lastPartialAt = now
+        lastPartialText = text
+        main.post { if (isCurrentRequest(generation)) listener.onPartial(text) }
     }
 
     private fun fail(message: String, generation: Long) {

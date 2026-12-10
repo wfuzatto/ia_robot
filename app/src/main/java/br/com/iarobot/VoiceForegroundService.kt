@@ -163,6 +163,9 @@ class VoiceForegroundService : Service() {
                             }
                         } else showListeningNotification(prefs)
                     }
+                    override fun onPartial(text: String) {
+                        if (!suppressVoiceResults && isAppVisible()) broadcast(ACTION_PARTIAL, text)
+                    }
                     override fun onError(error: String) {
                         handler.removeCallbacks(captureStable)
                         getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("voiceCapturing", false).apply()
@@ -489,6 +492,7 @@ class VoiceForegroundService : Service() {
         const val ACTION_STOP = "br.com.iarobot.voice.STOP"
         const val ACTION_READY = "br.com.iarobot.voice.READY"
         const val ACTION_TEXT = "br.com.iarobot.voice.TEXT"
+        const val ACTION_PARTIAL = "br.com.iarobot.voice.PARTIAL"
         const val ACTION_ERROR = "br.com.iarobot.voice.ERROR"
         const val ACTION_STOPPED = "br.com.iarobot.voice.STOPPED"
         const val ACTION_BACKGROUND_ANSWER = "br.com.iarobot.voice.BACKGROUND_ANSWER"
