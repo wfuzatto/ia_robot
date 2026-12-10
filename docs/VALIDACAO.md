@@ -114,4 +114,9 @@
 - Confirmar no Moto G06 que uma fala interrompida manualmente e uma fala substituída por outra liberam o Vosk e permitem a chamada seguinte.
 - Compilação e teste acústico da chamada aguardam validação deste Preview.
 
+## Diagnóstico do caminho de áudio — Preview 0.1.52
+- O modal Dados compara a flag de captura do serviço com as sessões de gravação que o Android reporta, indica silenciamento pelo sistema e informa a idade da última hipótese parcial e final.
+- Esses dados são mantidos apenas na Activity durante a sessão; nenhum áudio é armazenado.
+- Usar esse quadro para separar captura ausente/silenciada de fala não reconhecida.
+
 

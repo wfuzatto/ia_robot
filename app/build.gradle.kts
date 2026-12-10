@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.iarobot"
         minSdk = 28
         targetSdk = 35
-        versionCode = 52
-        versionName = "0.1.51"
+        versionCode = 53
+        versionName = "0.1.52"
         manifestPlaceholders["applicationLabel"] = "IA Robot"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_shared") } }

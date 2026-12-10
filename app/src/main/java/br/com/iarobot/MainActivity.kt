@@ -12,6 +12,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.media.AudioManager
+import android.media.MediaRecorder
 import android.media.ToneGenerator
 import android.os.*
 import android.speech.*
@@ -85,6 +86,8 @@ class MainActivity : ComponentActivity() {
     private var voiceEnabled=true
     private var lastVoicePartial="(nenhum)"
     private var lastVoiceFinal="(nenhum)"
+    private var lastVoicePartialAt=0L
+    private var lastVoiceFinalAt=0L
     private val directListenWindow=DirectListenWindow(DIRECT_LISTEN_WINDOW_MS)
     private val directListenTimeout=Runnable {
         if(directListenWindow.expire(SystemClock.uptimeMillis())) {
@@ -206,6 +209,7 @@ class MainActivity : ComponentActivity() {
                 VoiceForegroundService.ACTION_TEXT -> {
                     val text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
                     lastVoiceFinal=text.ifBlank { "(vazio)" }
+                    lastVoiceFinalAt=SystemClock.elapsedRealtime()
                     if(voiceEnabled && resumed && !speaking && !sleeping) {
                         if(!busy || allowVoiceWhileLoading) processRecognizedSpeech(text)
                         else if(!loadingModel) {
@@ -224,7 +228,7 @@ class MainActivity : ComponentActivity() {
                 }
                 VoiceForegroundService.ACTION_PARTIAL -> if(mode==CompanionMode.IA && resumed && !busy && !speaking && !sleeping) {
                     val text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
-                    if(text.isNotBlank()) { lastVoicePartial=text; status.text="Ouvindo: ${text.take(65)}" }
+                    if(text.isNotBlank()) { lastVoicePartial=text; lastVoicePartialAt=SystemClock.elapsedRealtime(); status.text="Ouvindo: ${text.take(65)}" }
                 }
                 VoiceForegroundService.ACTION_BACKGROUND_ANSWER -> {
                     setResponse(intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty())
@@ -878,7 +882,24 @@ class MainActivity : ComponentActivity() {
         val temp=(battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,0) ?: 0)/10.0
         val thermal=if(Build.VERSION.SDK_INT>=29) (getSystemService(POWER_SERVICE) as PowerManager).currentThermalStatus.toString() else "n/d"
         val voiceMode="Vosk contínuo · serviço de microfone em primeiro plano"
-        val details="ABI: "+Build.SUPPORTED_ABIS.joinToString()+ "\nRAM disponível: "+info.availMem/1048576+" MB\nRAM total: "+info.totalMem/1048576+" MB\nModelo: "+modelFile.length()/1048576+" MB\nVoz: "+voiceMode+"\nModelo de voz pronto: "+prefs.getBoolean("voiceModelLoaded",false)+"\nCaptura ativa: "+prefs.getBoolean("voiceCapturing",false)+"\nÚltima hipótese parcial: "+lastVoicePartial+"\nÚltima frase completa: "+lastVoiceFinal+"\nTemperatura bateria: "+temp+" °C\nEstado térmico Android: "+thermal+"\nVoz TTS local: "+ttsReady+"\n"+lastMetrics
+        val audioManager=getSystemService(AUDIO_SERVICE) as AudioManager
+        val androidRecordings=runCatching { audioManager.activeRecordingConfigurations }.getOrNull()
+        val recordingState=when {
+            androidRecordings==null -> "indisponível"
+            androidRecordings.isEmpty() -> "nenhuma sessão ativa"
+            else -> androidRecordings.joinToString { config ->
+                val source=when(config.clientAudioSource) {
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION -> "reconhecimento de voz"
+                    MediaRecorder.AudioSource.MIC -> "microfone"
+                    else -> "fonte ${config.clientAudioSource}"
+                }
+                val silence=if(Build.VERSION.SDK_INT>=29 && config.isClientSilenced) " · silenciada pelo Android" else ""
+                source+silence
+            }
+        }
+        val now=SystemClock.elapsedRealtime()
+        fun elapsedSince(at:Long)=if(at<=0L) "nunca" else "há "+((now-at).coerceAtLeast(0L)/1000)+" s"
+        val details="ABI: "+Build.SUPPORTED_ABIS.joinToString()+ "\nRAM disponível: "+info.availMem/1048576+" MB\nRAM total: "+info.totalMem/1048576+" MB\nModelo: "+modelFile.length()/1048576+" MB\nVoz: "+voiceMode+"\nModelo de voz pronto: "+prefs.getBoolean("voiceModelLoaded",false)+"\nCaptura do serviço: "+prefs.getBoolean("voiceCapturing",false)+"\nGravações vistas pelo Android: "+recordingState+"\nÚltima hipótese parcial: "+lastVoicePartial+" ("+elapsedSince(lastVoicePartialAt)+")\nÚltima frase completa: "+lastVoiceFinal+" ("+elapsedSince(lastVoiceFinalAt)+")\nTemperatura bateria: "+temp+" °C\nEstado térmico Android: "+thermal+"\nVoz TTS local: "+ttsReady+"\n"+lastMetrics
         AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(details)
             .setNeutralButton("Benchmark"){_,_->ask("Diga em duas frases o que é um robô de companhia.")}.setPositiveButton("Fechar",null).show()
     }
