@@ -48,6 +48,31 @@ class MemoryLearningTest {
         assertEquals(story, MemoryLearning.excerptAround(story, emptySet(), story.length))
     }
 
+    @Test fun oldLifeStoriesRemainSearchableAcrossTheFullRetainedJournal() {
+        val exchanges = (0 until 1_000).map { index ->
+            "Conversa $index" to "Assunto sem relação com família ou receitas."
+        }.toMutableList()
+        val story = "Quando eu era criança, aprendi a fazer pão com minha avó em Campinas."
+        exchanges[900] = "Uma lembrança da minha infância" to story
+
+        val selected = MemoryLearning.selectRelevantExchanges(
+            "O que eu aprendi com minha avo em Campinas?",
+            exchanges
+        )
+
+        assertTrue(selected.contains(exchanges[900]))
+        assertEquals(3, selected.size)
+    }
+
+    @Test fun storyExcerptsMatchAccentedWordsFromPlainTextQuestions() {
+        val story = "Quando eu era criança, passei muitos verões na casa da minha avó em Campinas e aprendi a fazer pão com ela."
+
+        val excerpt = MemoryLearning.excerptAround(story, setOf("avo"), maxChars = 48)
+
+        assertTrue(excerpt.contains("avó", ignoreCase = true))
+        assertTrue(excerpt.length <= 48)
+    }
+
     @Test fun directPersonalQuestionsUseSavedFactsWithoutDependingOnTheLlm() {
         val facts = mapOf("nome" to "Ana", "cidade" to "Santos", "mãe" to "Lúcia", "gostos" to "samba")
 
@@ -62,4 +87,5 @@ class MemoryLearningTest {
         assertEquals(null, MemoryFactAnswers.answer("Qual é a capital da França?", facts))
     }
 }
+
 

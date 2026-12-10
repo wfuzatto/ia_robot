@@ -8,6 +8,14 @@ import android.database.sqlite.SQLiteOpenHelper
 object MemoryLearning {
     data class Fact(val key: String, val value: String)
     data class Catchphrase(val trigger: String, val reply: String)
+    private data class FoldedText(val text: String, val originalOffsets: IntArray)
+
+    private val retrievalStopWords = setOf(
+        "para", "como", "qual", "quais", "quando", "onde", "porque", "isso", "essa", "esse",
+        "uma", "umas", "uns", "que", "com", "dos", "das", "por", "mais", "meu", "minha",
+        "seu", "sua", "voce", "voces", "sobre", "quero", "pode", "fazer", "eu", "me", "te",
+        "ele", "ela", "eles", "elas", "era", "foi", "ser", "ter", "tem", "tinha", "disse"
+    )
 
     private val patterns = listOf(
         "nome" to Regex("(?i)(?:meu nome é|me chamo)\\s+([^,;.!?\\n]{2,64})"),
@@ -48,16 +56,75 @@ object MemoryLearning {
         .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
         .trim()
 
+    fun searchTerms(text: String): Set<String> = normalizePhrase(text).split(' ')
+        .filter { it.length >= 3 && it !in retrievalStopWords }.toSet()
+
+    /** Select recent dialogue plus the strongest matching memories from the full retained journal. */
+    fun selectRelevantExchanges(
+        question: String,
+        newestFirst: List<Pair<String, String>>,
+        recentCount: Int = 2,
+        relevantCount: Int = 2
+    ): List<Pair<String, String>> {
+        if (newestFirst.isEmpty()) return emptyList()
+        val recentLimit = recentCount.coerceIn(0, newestFirst.size)
+        val terms = searchTerms(question)
+        val selectedIndices = (0 until recentLimit).toMutableSet()
+        if (terms.isNotEmpty() && relevantCount > 0) {
+            newestFirst.indices.drop(recentLimit)
+                .map { index -> index to searchTerms(newestFirst[index].first + " " + newestFirst[index].second).intersect(terms).size }
+                .filter { it.second > 0 }
+                .sortedWith(compareByDescending<Pair<Int, Int>> { it.second }.thenBy { it.first })
+                .take(relevantCount)
+                .forEach { selectedIndices += it.first }
+        }
+        return selectedIndices.sortedDescending().map { newestFirst[it] }
+    }
+
     /** Keep the part of a long remembered story that matches the current question. */
     fun excerptAround(text: String, terms: Set<String>, maxChars: Int = 88): String {
         if (maxChars <= 0 || text.isEmpty()) return ""
         if (text.length <= maxChars) return text
-        val matchAt = terms.asSequence().filter { it.isNotBlank() }
-            .map { text.indexOf(it, ignoreCase = true) }.filter { it >= 0 }.minOrNull() ?: 0
+        val folded = foldWithOffsets(text)
+        val foldedMatchAt = terms.asSequence().filter { it.isNotBlank() }
+            .map { normalizePhrase(it) }
+            .filter { it.isNotBlank() }
+            .map { folded.text.indexOf(it) }
+            .filter { it >= 0 }.minOrNull()
+        val matchAt = foldedMatchAt?.let { folded.originalOffsets.getOrElse(it) { 0 } } ?: 0
         val contentBudget = (maxChars - 2).coerceAtLeast(1)
         val start = (matchAt - contentBudget / 3).coerceIn(0, (text.length - contentBudget).coerceAtLeast(0))
         val end = (start + contentBudget).coerceAtMost(text.length)
         return (if (start > 0) "…" else "") + text.substring(start, end) + (if (end < text.length) "…" else "")
+    }
+
+    private fun foldWithOffsets(text: String): FoldedText {
+        val folded = StringBuilder()
+        val offsets = mutableListOf<Int>()
+        var originalOffset = 0
+        while (originalOffset < text.length) {
+            val codePoint = text.codePointAt(originalOffset)
+            val decomposed = java.text.Normalizer.normalize(
+                String(Character.toChars(codePoint)),
+                java.text.Normalizer.Form.NFD
+            ).lowercase(java.util.Locale.ROOT)
+            var decomposedOffset = 0
+            while (decomposedOffset < decomposed.length) {
+                val decomposedPoint = decomposed.codePointAt(decomposedOffset)
+                val type = Character.getType(decomposedPoint)
+                if (type != Character.NON_SPACING_MARK.toInt() &&
+                    type != Character.COMBINING_SPACING_MARK.toInt() &&
+                    type != Character.ENCLOSING_MARK.toInt()
+                ) {
+                    val chars = String(Character.toChars(decomposedPoint))
+                    folded.append(chars)
+                    repeat(chars.length) { offsets += originalOffset }
+                }
+                decomposedOffset += Character.charCount(decomposedPoint)
+            }
+            originalOffset += Character.charCount(codePoint)
+        }
+        return FoldedText(folded.toString(), offsets.toIntArray())
     }
 }
 
@@ -213,21 +280,14 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
             while (c.moveToNext()) catchphrases += "${c.getString(0)} → ${c.getString(1)}"
         }
         val rows = mutableListOf<Pair<String, String>>()
-        readableDatabase.rawQuery("SELECT question, answer FROM conversations ORDER BY _id DESC LIMIT 500", null).use { c ->
+        readableDatabase.rawQuery("SELECT question, answer FROM conversations ORDER BY _id DESC LIMIT 1000", null).use { c ->
             while (c.moveToNext()) rows += c.getString(0) to c.getString(1)
         }
-        val stop = setOf("para", "como", "qual", "quais", "quando", "onde", "porque", "isso", "essa", "esse", "uma", "umas", "uns", "que", "com", "dos", "das", "por", "mais", "meu", "minha", "seu", "sua", "voce", "voces", "sobre", "quero", "pode", "fazer")
-        fun words(text: String) = Regex("[\\p{L}\\p{N}]{3,}").findAll(text.lowercase())
-            .map { it.value }.filterNot { it in stop }.toSet()
-        val terms = words(question)
+        val terms = MemoryLearning.searchTerms(question)
         if (rows.isEmpty() && facts.isEmpty() && catchphrases.isEmpty()) return ""
-        val recent = rows.take(2)
-        val relevant = if (terms.isEmpty()) emptyList() else rows.drop(2)
-            .mapIndexed { index, row -> row to (words(row.first + " " + row.second).intersect(terms).size * 100 - index) }
-            .filter { it.second > 0 }.sortedByDescending { it.second }.take(2).map { it.first }
-        val selected = (relevant + recent).distinct().reversed()
+        val selected = MemoryLearning.selectRelevantExchanges(question, rows)
         val rememberedFacts = if (facts.isEmpty()) "" else "Fatos lembrados: " + facts
-            .sortedByDescending { (key, value) -> words("$key $value").intersect(terms).size }
+            .sortedByDescending { (key, value) -> MemoryLearning.searchTerms("$key $value").intersect(terms).size }
             .take(3).joinToString("; ") { (key, value) -> "$key: $value".take(80) }.take(240)
         val rememberedCatchphrases = if (catchphrases.isEmpty()) "" else "Bordões aprendidos: " + catchphrases.joinToString("; ").take(140)
         val remembered = listOf(rememberedFacts, rememberedCatchphrases).filter { it.isNotBlank() }.joinToString("\n")
@@ -273,4 +333,5 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
         } else sections.joinToString("\n\n")
     }
 }
+
 
