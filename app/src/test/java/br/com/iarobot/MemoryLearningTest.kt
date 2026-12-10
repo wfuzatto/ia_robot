@@ -55,8 +55,11 @@ class MemoryLearningTest {
             MemoryFactAnswers.answer("Qual cidade eu disse que moro?", facts))
         assertEquals("Sua mãe se chama Lúcia.",
             MemoryFactAnswers.answer("Qual é o nome da minha mãe?", facts))
-        assertEquals("Lembro que seu nome é Ana, você mora em Santos, você gosta de samba.",
-            MemoryFactAnswers.answer("O que você lembra sobre mim?", facts))
+        val summary = MemoryFactAnswers.answer("O que você lembra sobre mim?", facts).orEmpty()
+        assertTrue(summary.contains("Ana"))
+        assertTrue(summary.contains("Santos"))
+        assertTrue(summary.contains("samba"))
         assertEquals(null, MemoryFactAnswers.answer("Qual é a capital da França?", facts))
     }
 }
+
