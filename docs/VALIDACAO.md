@@ -93,8 +93,9 @@
 - Teste facial: 12 cutucões deixaram a barra diária em 0% e a face vermelha durante a reação; depois de 12 segundos voltou para “Escutando”. No 15º incômodo, escondeu a face por 10 segundos e voltou à escuta.
 - Ainda falta a chamada acústica feita por uma pessoa perto do telefone; o teste de texto acima não valida reconhecimento real da palavra de chamada.
 
-## Face recalculada a cada atualização — Preview 0.1.44
+## Face recalculada a cada atualização — Preview 0.1.45
 - A face agora recebe uma expressão explícita a cada ciclo: pensando, falando, emoção de curta duração, ouvindo ou animação de espera. Uma expressão antiga não fica na tela por falta de uma atribuição posterior.
+- A reação emocional tem prioridade sobre a animação de fala durante os 10 segundos, então um olho cutucado continua vermelho enquanto Nilo reclama.
 - Humor diário “Bravo” continua na barra de 24 horas, mas não prende os olhos na expressão vermelha. Depois que a reação temporária acaba, confirmar que a face retorna ao estado “Escutando”.
 - Instalar o APK `previewFaceReset` como pacote separado (`br.com.iarobot.previewfacereset`); ele mantém intactos o pacote estável e os outros Previews, com memória/modelo próprios.
 

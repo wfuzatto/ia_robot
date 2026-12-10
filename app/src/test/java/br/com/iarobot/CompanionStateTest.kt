@@ -54,6 +54,7 @@ class CompanionStateTest {
         val state=CompanionState(0, initialDailyMood=10)
         state.insult(1_000)
         assertEquals(Expression.ANGRY,FaceMood.expression(state.view(1_000,false).feeling,false,true,false,Expression.NORMAL))
+        assertEquals(Expression.ANGRY,FaceMood.expression(state.view(1_000,false).feeling,false,false,true,Expression.NORMAL))
         val afterExpiry=state.view(11_000,false)
         assertEquals(Feeling.CALM,afterExpiry.feeling)
         assertEquals(Expression.LISTENING,FaceMood.expression(afterExpiry.feeling,false,true,false,Expression.NORMAL))

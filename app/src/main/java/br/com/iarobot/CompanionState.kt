@@ -23,8 +23,8 @@ object FaceMood {
         idleExpression: Expression
     ): Expression = when {
         busy -> Expression.THINKING
-        speaking -> Expression.SPEAKING
         feeling != Feeling.CALM -> feeling.expression
+        speaking -> Expression.SPEAKING
         listening -> Expression.LISTENING
         else -> idleExpression
     }
