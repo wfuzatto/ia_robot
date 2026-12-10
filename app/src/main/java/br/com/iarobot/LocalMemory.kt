@@ -67,7 +67,7 @@ object MemoryFactAnswers {
         val q = MemoryLearning.normalizePhrase(question)
         fun fact(key: String) = facts[key]?.takeIf { it.isNotBlank() }
 
-        if ((q.contains("o que voce lembra") || q.contains("o que voce sabe")) && q.contains("mim")) {
+        if ((q.contains("lembra") || q.contains("sabe")) && q.contains("mim")) {
             val details = listOfNotNull(
                 fact("nome")?.let { "seu nome é $it" },
                 fact("cidade")?.let { "você mora em $it" },
@@ -273,3 +273,4 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
         } else sections.joinToString("\n\n")
     }
 }
+
