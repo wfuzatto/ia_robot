@@ -229,11 +229,13 @@ class VoiceForegroundService : Service() {
         super.onDestroy()
     }
 
-    private fun ensureForeground(text: String) {
+    private fun ensureForeground(text: String, mediaPlayback: Boolean = false) {
         createChannel()
         val notification = notification(text)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
+                (if (mediaPlayback) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0)
+            startForeground(NOTIFICATION_ID, notification, types)
         } else startForeground(NOTIFICATION_ID, notification)
     }
 
@@ -301,6 +303,7 @@ class VoiceForegroundService : Service() {
                 pauseRequested = true
                 voice?.pause()
                 getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("voiceCapturing", false).apply()
+                ensureForeground(message)
             }
             return
         }
@@ -313,7 +316,7 @@ class VoiceForegroundService : Service() {
             cancelCaptureRecovery()
             voice?.pause()
             getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("voiceCapturing", false).apply()
-            updateNotification(message)
+            ensureForeground(message)
         } else {
             resumeVoiceCapture()
             updateNotification(message)
@@ -595,6 +598,12 @@ class VoiceForegroundService : Service() {
         val id = "background-reply-${++backgroundSpeechSequence}"
         activeBackgroundUtterance = id
         backgroundSpeechActive = true
+        try {
+            ensureForeground("Nilo falando…", mediaPlayback = true)
+        } catch (_: SecurityException) {
+            finishBackgroundSpeech(id)
+            return
+        }
         val parameters = Bundle().apply { putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, id) }
         if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, parameters, id) != TextToSpeech.SUCCESS) {
             finishBackgroundSpeech(id)
@@ -610,7 +619,7 @@ class VoiceForegroundService : Service() {
             discardVoiceUntilElapsed = SystemClock.elapsedRealtime() + SELF_SPEECH_COOLDOWN_MS
             if (!stopped && !sleeping) {
                 val name = getSharedPreferences("robot", MODE_PRIVATE).getString("name", "Nilo")
-                updateNotification("Escutando offline · diga Ei, $name")
+                ensureForeground("Escutando offline · diga Ei, $name")
             }
         }
     }
