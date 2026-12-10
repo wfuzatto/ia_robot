@@ -143,7 +143,6 @@ class MainActivity : ComponentActivity() {
         if(uri==null || busy) return@registerForActivityResult
         busy=true; ready=false; loadingModel=true; allowVoiceWhileLoading=false; pendingQuestion=null
         face.expression=Expression.THINKING; status.text="Importando modelo..."
-        pauseVoiceForResponse()
         worker.execute {
             val tmp=File(filesDir,"import.gguf")
             try {
@@ -579,7 +578,7 @@ class MainActivity : ComponentActivity() {
         if(!ttsReady) { status.append(" · voz local não instalada"); scheduleListen(300); return }
         pauseVoiceForResponse()
         speaking=true
-        if(tts?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"reply")!=TextToSpeech.SUCCESS) { speaking=false; scheduleListen(300) }
+        if(tts?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"reply")!=TextToSpeech.SUCCESS) { speaking=false; acceptVoiceResults(); scheduleListen(300) }
     }
     private fun pauseVoiceForResponse() {
         // Keep AudioRecord and Vosk alive while speaking; discard recognized results
@@ -821,7 +820,7 @@ class MainActivity : ComponentActivity() {
         if(voiceReceiverRegistered) { unregisterReceiver(voiceReceiver); voiceReceiverRegistered=false }
         super.onPause()
         handler.removeCallbacks(listenAgain)
-        if(speaking) { tts?.stop(); speaking=false }
+        if(speaking) { tts?.stop(); speaking=false; acceptVoiceResults() }
     }
 }
 
