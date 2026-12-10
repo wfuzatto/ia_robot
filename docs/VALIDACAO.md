@@ -145,3 +145,11 @@
 - A chamada com voz humana ainda não foi validada nesta instalação. O teste sintético do PC deixou o RMS em 0% e não verifica a rota acústica até o telefone.
 
 
+
+## Memória direta e Preview 0.1.59 — Moto G06, 2026-12-10
+- GitHub Actions run [48572942465](https://github.com/wfuzatto/ia_robot/actions/runs/48572942465) passou em `:app:testDebugUnitTest`, `:app:assembleRelease` e nas sete variantes Preview. Artefato `16417468891`.
+- Instalado como `br.com.iarobot.preview159`, versão `0.1.59-preview-0.1.59`. O Preview 0.1.58 foi parado com `am force-stop`, sem desinstalar e sem apagar seus dados; os demais pacotes foram preservados.
+- O GGUF Qwen3-0.6B Q4_K_M (462 MB) foi importado e carregado. Uma fala digitada de 16 tokens levou 3.023 ms até o primeiro token e 4.283 ms no total, a 11,90 tokens/s.
+- Nilo guardou “Ana”, “Santos” e “samba”; ao perguntar “Qual cidade eu moro?”, respondeu “Você me contou que mora em Santos.” com o estado “Lembrei de você · memória local”, sem geração do GGUF. A tela **Ver o que aprendi** exibiu os três fatos.
+- O histórico e os fatos sintéticos foram apagados; a tela confirmou que não há fatos nem bordões. O GGUF ficou carregado.
+- A gravação `VOICE_RECOGNITION` do `.preview159` ficou ativa e `silenced:false`; a tela voltou a **Escutando**. Ainda não houve fala humana para validar RMS, transcrição parcial/final ou resposta acústica. Não considerar a chamada por voz aprovada até esse teste.
