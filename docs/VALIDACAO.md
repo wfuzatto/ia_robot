@@ -192,3 +192,11 @@
 - Ensaio local sintético: após guardar “Quando eu era crianca minha avo me ensinou fazer pao de queijo em Campinas”, perguntei “O que minha avo me ensinou a fazer em Campinas”. O Nilo respondeu “Achei no nosso diário: ‘Quando eu era crianca minha avo me ensinou fazer pao de queijo em Campinas’.” A resposta saiu da memória local sem inferência.
 - Apaguei as conversas sintéticas; **Ver o que aprendi** confirmou que não restaram fatos, bordões nem conversas.
 - O app abriu em **Escutando**; Android reportou uma única sessão `VOICE_RECOGNITION` do `.preview163` com `silenced:false`. **Falar** mostrou “Fale agora” e, sem fala, voltou a **Escutando** após 15 s. A chamada acústica humana segue pendente; captura e entrada de texto não comprovam reconhecimento de voz.
+
+### Preview 0.1.64 — descarte de fala sem chamada — 2026-12-10
+- A tela principal só mostra transcrição parcial durante **Falar** ou depois que o Vosk reconhece uma chamada; hipóteses sem chamada continuam em **Dados**. Uma frase final sem chamada deixa a tela em **Escutando** e preserva a resposta anterior, sem iniciar inferência.
+- GitHub Actions [run 48611850657](https://github.com/wfuzatto/ia_robot/actions/runs/48611850657) passou em `:app:testDebugUnitTest`, `:app:assembleRelease` e todas as variantes Preview. Artefato `16436018073`.
+- Instalado no Moto G06 como `br.com.iarobot.preview164`, versão `0.1.64-preview-0.1.64` (versionCode 65), ao lado do `.preview163`; o pacote anterior foi parado sem desinstalar nem apagar seus dados.
+- O GGUF `Qwen3-0.6B-Q4_K_M.gguf` (462 MB) foi importado de Downloads. PSS do processo após a importação: 998 MB. A inferência não foi repetida nesta variante; a medição de 11,16 tokens/s pertence ao teste textual anterior do `.preview163`.
+- Diagnóstico do `.preview164`: modelo Vosk pronto, captura do serviço ativa, Android reportou `VOICE_RECOGNITION` não silenciado e RMS ambiente de 0,06%. Após 30 s sem fala, não havia hipótese parcial/final e a tela seguia em **Escutando**.
+- A rota de chamada humana e a preservação da tela após uma transcrição alheia ainda não foram exercitadas presencialmente no `.preview164`; diga “Ei, Nilo, me faz rir” e confira a transcrição e a resposta.
