@@ -247,4 +247,14 @@
 - APK instalado no Moto como `br.com.iarobot.preview168`, versionCode 69. Não abri o app nem iniciei seu serviço de microfone. O `.preview167` continua com a sessão `18089` ativa, `silenced:false`, `RECORD_AUDIO` permitido e serviço em primeiro plano; assim a instalação paralela preserva o teste acústico pendente no `.preview167`.
 - O callback de silêncio compila, mas sua reação na interface ainda não foi validada em execução no aparelho. O teste de palavra de chamada, transcrição e resposta com fala humana segue pendente.
 - Leitura ADB posterior no Moto com Android 15/API 35: `.preview167` mantinha uma única sessão `VOICE_RECOGNITION` ativa, `silenced:false`, com `RECORD_AUDIO` permitido e serviço em primeiro plano havia cerca de 50 minutos. O processo não foi reiniciado durante essa janela observada. Isso apoia a continuidade da captura, mas não comprova que uma chamada falada foi reconhecida ou respondida.
-- O histórico anterior mostra a sessão `18057` silenciada/liberada às 18:00:54 e uma nova sessão `18089` não silenciada às 18:00:59, durante a reabertura do processo do app. Não há evidência suficiente para atribuir a causa do primeiro encerramento; o 0.1.68 ainda precisa ser exercitado no aparelho.
+- O histórico anterior mostra a sessão `18057` silenciada/liberada às 18:00:54 e uma nova sessão `18089` não silenciada às 18:00:59, durante a reabertura do processo do app. Essa observação ocorreu antes do primeiro lançamento do .168 no aparelho; consulte o teste seguinte.
+
+
+### Primeiro teste do Preview 0.1.68 no Moto G06 — 2026-12-10
+
+- Moto G06, Android 15/API 35, conectado por ADB. O pacote `br.com.iarobot.preview168` foi iniciado; o Preview 0.1.67 foi parado sem desinstalação. Só o serviço de voz do .168 ficou ativo.
+- O diagnóstico mostrou Vosk pronto, captura ativa e não silenciada. O Android listou uma sessão própria `VOICE_RECOGNITION` (16 kHz, mono) com `silenced:false`, e `RECORD_AUDIO` permaneceu permitido.
+- Importado no .168 o `IA-Robot-Qwen3-0.6B-v0132.gguf` de Downloads; o painel mostrou 461 MB. Uma consulta curta enviada por texto recebeu resposta local: 18 tokens, TTFT 2.922 ms, total 4.419 ms e 11,36 tokens/s. A leitura após essa resposta mostrou 1.362 MB de RAM disponíveis, bateria a 28 °C e estado térmico 0. É uma amostra curta de inferência textual, não uma validação por voz.
+- Após gerar a resposta, a interface voltou a **Escutando — diga Ei, Nilo** e a sessão de microfone continuou ativa. Em silêncio ambiente, o diagnóstico marcou RMS de aproximadamente 0,04% e nenhuma hipótese parcial.
+- Foi emitida uma frase TTS pt-BR pelo computador, mas o nível do microfone no Moto não mudou e nenhuma transcrição apareceu. A rota acústica entre o PC e o telefone não ficou comprovada; não contar esse resultado como teste de reconhecimento.
+- **Pendente:** dizer perto do Moto “Ei, Nilo, me conta uma piada curta” e conferir a frase em **Dados**, a resposta e o retorno a **Escutando**. O estado `silenced:false` prova que o Android não está bloqueando a sessão, mas sozinho não prova que a fala chega ao Vosk nem que a chamada foi reconhecida.
