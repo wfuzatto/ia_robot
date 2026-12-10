@@ -2,8 +2,8 @@ package br.com.iarobot
 import org.junit.Assert.*
 import org.junit.Test
 class BehaviorTest {
-    @Test fun idleSleepsOnlyWithoutFace() {
-        assertEquals(Expression.SLEEP,Behavior.idle(60,false))
+    @Test fun idleNeverPretendsToSleepWhileCameraCanFollow() {
+        assertEquals(Expression.NORMAL,Behavior.idle(60,false))
         assertEquals(Expression.CURIOUS,Behavior.idle(60,true))
         assertEquals(Expression.NORMAL,Behavior.idle(5,false))
     }

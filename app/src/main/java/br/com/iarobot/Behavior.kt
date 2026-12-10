@@ -27,11 +27,8 @@ object Behavior {
         return jokes[jokeIndex.getAndIncrement().let { (it and Int.MAX_VALUE) % jokes.size }]
     }
 
-    fun idle(seconds: Long, facePresent: Boolean): Expression = when {
-        facePresent -> Expression.CURIOUS
-        seconds >= 45 -> Expression.SLEEP
-        else -> Expression.NORMAL
-    }
+    fun idle(seconds: Long, facePresent: Boolean): Expression =
+        if (facePresent) Expression.CURIOUS else Expression.NORMAL
     fun prompt(name: String, style: String, memory: String, history: String, question: String, thinkingPrefix: Boolean, moodHint: String = ""): String {
         fun clean(s: String) = s.replace("<|","").replace("|>","").replace("<think>","").replace("</think>","")
         return "<|im_start|>system\nVocê é " + clean(name).take(32) + ", " + clean(style).take(180) +
