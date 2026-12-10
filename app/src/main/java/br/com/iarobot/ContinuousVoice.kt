@@ -92,6 +92,10 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
         start()
     }
 
+    @Synchronized fun resetCurrentUtterance() {
+        if (!closed) capture?.resetRecognizerOnAudioThread()
+    }
+
     @Synchronized fun stop() {
         requested = false
         captureGeneration.invalidate()
@@ -240,3 +244,4 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
         private val CAPTURE_REOPEN_TOKEN = Any()
     }
 }
+

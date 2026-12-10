@@ -21,12 +21,17 @@ internal class RecoverableAudioCapture private constructor(
 ) {
     @Volatile private var running = false
     @Volatile private var worker: Thread? = null
+    private val pendingRecognizerReset = VoiceRecognizerResetSignal()
     private val recorderReleased = AtomicBoolean(false)
     private val recognizerClosed = AtomicBoolean(false)
 
     val isActive: Boolean get() = running && worker?.isAlive == true
     val isAlive: Boolean get() = worker?.isAlive == true
     val audioSessionId: Int get() = recorder.audioSessionId
+
+    fun resetRecognizerOnAudioThread() {
+        pendingRecognizerReset.request()
+    }
 
     fun start(onStarted: () -> Unit) {
         recorder.startRecording()
@@ -90,6 +95,7 @@ internal class RecoverableAudioCapture private constructor(
                     onHeartbeat(meter.rmsPercent())
                     meter.reset()
                 }
+                pendingRecognizerReset.consume { recognizer.reset() }
                 if (recognizer.acceptWaveForm(buffer, count)) onFinal(recognizer.result)
                 else onPartial(recognizer.partialResult)
             }
@@ -262,4 +268,5 @@ internal object AudioCaptureHealth {
         return lastKnownProgress > 0L && now >= lastKnownProgress && now - lastKnownProgress > timeoutMs
     }
 }
+
 

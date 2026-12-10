@@ -130,10 +130,14 @@ class VoiceForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> { cancelCaptureRecovery(); stopVoice(); broadcast(ACTION_STOPPED); stopSelf(); return START_NOT_STICKY }
-            ACTION_SUPPRESS_RESULTS -> suppressVoiceResults = true
+            ACTION_SUPPRESS_RESULTS -> {
+                suppressVoiceResults = true
+                voice?.resetCurrentUtterance()
+            }
             ACTION_ACCEPT_RESULTS -> {
                 suppressVoiceResults = false
                 discardVoiceUntilElapsed = SystemClock.elapsedRealtime() + SELF_SPEECH_COOLDOWN_MS
+                voice?.resetCurrentUtterance()
             }
             ACTION_PAUSE -> {
                 cancelCaptureRecovery()
@@ -683,6 +687,7 @@ class VoiceForegroundService : Service() {
             activeBackgroundUtterance = null
             backgroundSpeechActive = false
             discardVoiceUntilElapsed = SystemClock.elapsedRealtime() + SELF_SPEECH_COOLDOWN_MS
+            voice?.resetCurrentUtterance()
             if (!stopped && !sleeping) {
                 val name = getSharedPreferences("robot", MODE_PRIVATE).getString("name", "Nilo")
                 ensureForeground("Escutando offline · diga Ei, $name")
@@ -774,3 +779,4 @@ class VoiceForegroundService : Service() {
         }
     }
 }
+
