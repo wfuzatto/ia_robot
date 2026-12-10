@@ -128,4 +128,10 @@
 - Validar no Moto: silêncio contínuo por 10 minutos sem reinícios, nível que muda ao falar, chamada acústica, erro real do microfone seguido de retomada e liberação da captura durante sono.
 - Repetir benchmark e conferir consumo de CPU/temperatura após 15 minutos; a inferência Vosk continua usando buffers PCM de 200 ms.
 
+## Proximidade no Tamagotchi — Preview 0.1.57
+- O Moto G06 anuncia o sensor `sip3510_ps`; o app só o registra quando a Activity está visível, o modo Tamagotchi está ativo e Nilo está acordado.
+- Manter o sensor coberto por 650 ms em luz acima de 2 lux deve produzir um tom e reação carinhosa; afastar e repetir antes de 15 segundos não deve gerar outra reação. Luz baixa, sono, modo IA e saída da tela devem cancelar o gesto.
+- O diagnóstico de voz do Preview 0.1.56 no aparelho mostrou Vosk pronto, `AudioRecord` ativo e não silenciado pelo Android, leitura recente, mas RMS 0% e nenhuma hipótese enquanto não havia fala humana presente. Uma frase sintética emitida pelo computador também não formou hipótese; sem confirmar que o alto-falante do computador estava sendo captado pelo telefone, esse ensaio não determina a precisão do Vosk.
+- Repetir com alguém falando a 20–30 cm do Moto: abrir **Dados** depois da fala. RMS acima de 0 confirma sinal chegando ao app; hipótese parcial/final confirma reconhecimento. Se o nível continuar em 0%, verificar a rota física, o controle global de privacidade do microfone e o microfone selecionado no Android antes de mudar limiares de reconhecimento.
+
 

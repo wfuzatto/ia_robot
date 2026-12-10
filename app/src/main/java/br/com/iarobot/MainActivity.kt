@@ -40,6 +40,10 @@ class MainActivity : ComponentActivity() {
         private const val MESS_CADENCE_VERSION = 1
         private const val MESS_INTERVAL_MS = 24 * 60 * 60 * 1_000L
         private const val DIRECT_LISTEN_WINDOW_MS = 8_000L
+        private const val PROXIMITY_HOLD_MS = 650L
+        private const val PROXIMITY_COOLDOWN_MS = 15_000L
+        private const val PROXIMITY_MIN_LIGHT_LUX = 2f
+        private const val PROXIMITY_LIGHT_FRESH_MS = 5_000L
     }
     private val cameraWorker = Executors.newSingleThreadExecutor()
     private val handler=Handler(Looper.getMainLooper())
@@ -97,6 +101,7 @@ class MainActivity : ComponentActivity() {
     private var resumed=false
     private var resumeCameraAfterInference=false
     private var lightLux=0f
+    private var lastLightSampleAt=0L
     private var hasLightSensor=false
     private var sleeping=false
     private var awakeOverrideUntil=0L
@@ -110,11 +115,25 @@ class MainActivity : ComponentActivity() {
     private var nextMessAt=0L
     private var lastShakeAt=0L
     private var resumeCameraAfterSleep=false
+    private var proximityRegistered=false
+    private var proximityNear=false
+    private val proximityGate=ProximityGestureGate(PROXIMITY_HOLD_MS,PROXIMITY_COOLDOWN_MS)
+    private val proximityReaction=Runnable {
+        val now=SystemClock.uptimeMillis()
+        if(proximityGate.confirm(now,canCompleteProximityGesture())) {
+            companion.affection(now); persistDailyMood()
+            face.expression=Expression.HAPPY
+            showTransientReaction("Oi! Chegou pertinho!")
+            status.text="Tamagotchi · carinho por proximidade"
+            playCompanionTone()
+        }
+    }
     private val sensorListener=object:SensorEventListener {
         override fun onSensorChanged(event:SensorEvent) {
             val now=SystemClock.uptimeMillis()
             if(event.sensor.type==Sensor.TYPE_LIGHT) {
                 lightLux=event.values.firstOrNull() ?: 0f
+                lastLightSampleAt=now
                 if(sleeping && lightLux>=20f) wakeFromSensor("A luz acendeu")
             } else if(event.sensor.type==Sensor.TYPE_ACCELEROMETER) {
                 val magnitude=sqrt(event.values[0]*event.values[0]+event.values[1]*event.values[1]+event.values[2]*event.values[2])
@@ -134,6 +153,19 @@ class MainActivity : ComponentActivity() {
                     lastShakeAt=now
                     if(sleeping) wakeFromSensor("Ei! Senti um chacoalhão")
                     else { companion.wake(now); persistDailyMood(); face.expression=Expression.SURPRISED; status.text="Senti um chacoalhão!" }
+                }
+            } else if(event.sensor.type==Sensor.TYPE_PROXIMITY) {
+                val distance=event.values.firstOrNull() ?: event.sensor.maximumRange
+                val near=distance < event.sensor.maximumRange
+                if(!near) {
+                    proximityNear=false
+                    proximityGate.endNear()
+                    handler.removeCallbacks(proximityReaction)
+                } else if(!proximityNear) {
+                    proximityNear=true
+                    if(proximityGate.beginNear(now,canStartProximityGesture(now))) {
+                        handler.postDelayed(proximityReaction,PROXIMITY_HOLD_MS)
+                    } else proximityNear=false
                 }
             }
         }
@@ -438,10 +470,28 @@ class MainActivity : ComponentActivity() {
         stopButton.visibility=aiVisibility
         modelButton.visibility=aiVisibility
     }
+    private fun canStartProximityGesture(now:Long):Boolean =
+        canCompleteProximityGesture() && lastLightSampleAt>0L && now>=lastLightSampleAt &&
+            now-lastLightSampleAt<=PROXIMITY_LIGHT_FRESH_MS && lightLux>=PROXIMITY_MIN_LIGHT_LUX
+    private fun canCompleteProximityGesture():Boolean = resumed && mode==CompanionMode.TAMAGOTCHI && !sleeping
+    private fun updateProximityRegistration() {
+        val sensor=sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY)
+        val shouldRegister=resumed && mode==CompanionMode.TAMAGOTCHI && !sleeping && sensor!=null
+        if(shouldRegister && sensor!=null && !proximityRegistered) {
+            proximityRegistered=sensorManager.registerListener(sensorListener,sensor,SensorManager.SENSOR_DELAY_NORMAL)
+        } else if(!shouldRegister && proximityRegistered) {
+            sensor?.let { sensorManager.unregisterListener(sensorListener,it) }
+            proximityRegistered=false
+            proximityNear=false
+            proximityGate.endNear()
+            handler.removeCallbacks(proximityReaction)
+        }
+    }
     private fun setMode(next:CompanionMode) {
         if(mode==next) return
         mode=next
         prefs.edit().putString("companionMode",next.name).apply()
+        updateProximityRegistration()
         clearDirectListen()
         activeReplyUtterance=null
         tts?.stop(); speaking=false
@@ -760,6 +810,7 @@ class MainActivity : ComponentActivity() {
     private fun setSleeping(value:Boolean) {
         sleeping=value
         prefs.edit().putBoolean("sleeping",value).apply()
+        updateProximityRegistration()
         if(value) {
             handler.removeCallbacks(listenAgain)
             VoiceForegroundService.send(this,VoiceForegroundService.ACTION_SLEEP)
@@ -839,7 +890,8 @@ class MainActivity : ComponentActivity() {
             "Incômodos recentes: ${daily.annoyances}\n"+
             "Estado: ${if(sleeping) "dormindo" else "acordado"}\n"+
             "Escuta: ${if(voiceEnabled && listening) "ativa" else "pausada"}\n"+
-            "Presença por proximidade: ${if(sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY)!=null) "disponível" else "indisponível"}"
+            "Sensor de proximidade: ${if(sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY)!=null) "disponível" else "indisponível"}\n"+
+            "Gesto por proximidade: ${if(mode==CompanionMode.TAMAGOTCHI && proximityRegistered) "ativo" else "inativo fora do Tamagotchi/sono"}"
         AlertDialog.Builder(this).setTitle("Humor do Nilo").setMessage(details)
             .setPositiveButton("Fechar",null).show()
     }
@@ -930,6 +982,7 @@ class MainActivity : ComponentActivity() {
         val shouldSleep=shouldSleepNow(SystemClock.uptimeMillis())
         if(shouldSleep!=sleeping) setSleeping(shouldSleep)
         else if(sleeping) VoiceForegroundService.send(this,VoiceForegroundService.ACTION_SLEEP)
+        updateProximityRegistration()
         handler.removeCallbacks(ticker)
         handler.post(ticker)
         val answer=prefs.getString(VoiceForegroundService.KEY_PENDING_ANSWER,null)
@@ -949,6 +1002,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         dead=true; voiceEnabled=false; handler.removeCallbacksAndMessages(null); stopCamera()
         sensorManager.unregisterListener(sensorListener)
+        proximityRegistered=false; proximityNear=false; proximityGate.endNear()
         if(voiceReceiverRegistered) { unregisterReceiver(voiceReceiver); voiceReceiverRegistered=false }
         tts?.stop(); tts?.shutdown()
         slipTone?.release(); slipTone=null
@@ -957,6 +1011,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onPause() {
         resumed=false; sensorManager.unregisterListener(sensorListener)
+        proximityRegistered=false; proximityNear=false; proximityGate.endNear(); handler.removeCallbacks(proximityReaction)
         handler.removeCallbacks(ticker)
         prefs.edit().putBoolean(VoiceForegroundService.KEY_APP_VISIBLE,false).apply()
         listening=false

@@ -6,7 +6,7 @@ O mesmo Nilo mantém nome, humor de 10 segundos, humor de 24 horas, cuidados, so
 
 ## Modo Tamagotchi
 
-- Interações por toque, inclinação, luz e proximidade, com expressões e tons curtos. Nenhum TTS ou LLM é necessário.
+- Interações por toque, inclinação, luz e proximidade, com expressões e tons curtos. O gesto de proximidade exige o app aberto e acordado, proximidade mantida por 650 ms e ambiente acima do limite escuro; usa espera de 15 segundos entre reações para evitar bolso/capa. Nenhum TTS ou LLM é necessário.
 - Microfone desligado; câmera opcional somente acordado. Proximidade indica objeto muito perto do telefone, não presença de alguém no cômodo.
 - Respostas programadas para carinho, cutucada, limpar sujeira, queda e acordar; ampliar a variedade sem depender de inferência.
 
@@ -28,6 +28,6 @@ O mesmo Nilo mantém nome, humor de 10 segundos, humor de 24 horas, cuidados, so
 
 1. Conferir no Moto G06 duas chamadas seguidas no modo IA e a troca IA → Tamagotchi → IA. Medir captura, uso de RAM e latência com a LLM ligada e desligada.
 2. Ajustar padrões dos tons e adicionar mais brincadeiras fixas, mantendo um limite para não repetir som continuamente.
-3. Usar o sensor de proximidade como gesto de curta distância com proteção contra bolso/capa, sem tratá-lo como detector de pessoas no ambiente.
+3. Validar no Moto G06 o gesto de proximidade em luz normal, bolso escuro, capa e sono; o sensor detecta um objeto junto ao telefone, não presença no cômodo.
 4. Depois dos testes de uso, avaliar vozes locais adicionais pelo custo de CPU, RAM e atraso. A voz personalizada fica para uma etapa posterior.
 5. Manter `ServoActuatorPort` como limite de hardware; só implementar transporte para servos quando houver placa, alimentação e protocolo definidos.

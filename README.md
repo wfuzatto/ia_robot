@@ -1,6 +1,6 @@
 # IA Robot — Android offline
 
-Protótipo Preview 0.1.56 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robôs de companhia, sem atuadores externos. **Ainda não é uma versão final validada em uso prolongado.**
+Protótipo Preview 0.1.57 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robôs de companhia, sem atuadores externos. **Ainda não é uma versão final validada em uso prolongado.**
 
 ## Compilar
 - Android Studio com JDK 17, SDK 35, NDK 27.2.12479018 e CMake 3.22.1.
@@ -27,6 +27,7 @@ Protótipo Preview 0.1.56 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado 
 - Rosto Canvas procedural com piscadas, olhar suave, expressões de estado, toque e repouso.
 - Humor por 10 segundos após afeto, cutucão no olho ou xingamento; as falas de reação somem ao fim desse período e a tela volta ao standby. Olhos vermelhos e `#` quando fica bravo, com barra de emoção e fala curta sem chamar o modelo.
 - Sensores de luminosidade e acelerômetro para dormir no escuro à noite e acordar com luz ou chacoalhão. O tamagotchi faz sujeira no máximo uma vez a cada 24 horas; toque para limpar e aguarde o próximo ciclo diário.
+- No modo Tamagotchi, aproximar a mão do sensor de proximidade por 650 ms provoca uma reação carinhosa com um tom curto. Funciona apenas com o app aberto e acordado, ignora início no escuro/bolso e limita reações a uma a cada 15 segundos; não detecta pessoas no cômodo.
 - Motor instintivo separado da inferência; carregamento, inferência CPU e cancelamento por JNI.
 - Geração incremental fora da interface, contexto 512 e até 48 tokens; prompt ChatML para Qwen com `/no_think`; build arm64 Release com kernels Arm KleidiAI disponíveis; câmera é pausada durante a inferência.
 - Histórico local de até 1.000 conversas, com busca simples por palavras e poucos trechos lembrados no prompt. Conversas permanecem no aparelho; **Ajustes → Apagar histórico de conversas** remove o histórico. A memória declarada pode ser editada ou limpa separadamente.
@@ -42,7 +43,7 @@ Protótipo Preview 0.1.56 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado 
 - O GGUF Qwen3-0.6B Q4_K_M gerou texto offline. No Preview 0.1.42 do Moto G06, uma amostra de 20 tokens registrou TTFT de 3,622 s e 11,78 tokens/s, com 1.274 MB de RAM livre, bateria a 28 °C e estado térmico 0. A configuração usa KleidiAI arm64 e instruções ARMv8.2-A dotprod/FP16 confirmadas no G06, lote do prompt 128, duas threads de geração, quatro threads de prompt, contexto 512 e limite de 48 tokens. A amostra curta não garante velocidade constante.
 - O teste prolongado ainda precisa confirmar palavra de chamada com a tela apagada, descarte de conversa alheia, ruído ambiente, consumo de bateria e disputa de CPU/RAM com o GGUF. A captura continua durante a inferência e pausa para TTS e sono; a câmera fica desligada enquanto o GGUF gera tokens.
 - A voz de saída local também pode ser usada com a tela apagada se o Moto tiver uma voz portuguesa instalada. Medir CPU, RAM e bateria durante as respostas faladas no segundo plano; a voz inspirada no TARS segue adiada.
-- O build Preview 0.1.56 inclui recuperação conservadora de chamadas de piada quando o Vosk perde o nome; a taxa de tokens/s do Release otimizado com `-O3` ainda precisa ser medida no Moto G06.
+- O build Preview 0.1.57 inclui gesto de proximidade no Tamagotchi e recuperação conservadora de chamadas de piada quando o Vosk perde o nome; a taxa de tokens/s do Release otimizado com `-O3` ainda precisa ser medida no Moto G06.
 - O aprendizado automático é intencionalmente conservador: só guarda fatos quando reconhece frases explícitas em português, por regras locais. Ainda não resume histórias longas, aprende fatos implícitos nem altera o próprio modelo; emoções e rotina de tamagotchi são regras leves.
 - Contexto e formato de prompt são específicos dos Qwen de texto; outros GGUFs não são garantidos. Não usar VLM ou projector.
 - A escuta em segundo plano funciona enquanto o serviço permanece ativo; palavra de chamada, sensores de sono, consumo de bateria e operação 24/7 ainda precisam de validação prolongada no Moto G06.
