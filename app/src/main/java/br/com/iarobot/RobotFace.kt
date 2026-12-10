@@ -36,12 +36,15 @@ class RobotFace(context: Context): View(context) {
         if(now>nextBlink) { blinkUntil=now+150; nextBlink=now+Random.nextLong(2500,6000) }
         val goal=if(now<blinkUntil || expression==Expression.SLEEP) 0.08f else 1f
         open+=(goal-open)*0.35f
-        smoothX+=(gazeX.coerceIn(-1f,1f)-smoothX)*0.12f
-        smoothY+=(gazeY.coerceIn(-1f,1f)-smoothY)*0.12f
+        if(expression==Expression.SLEEP) { smoothX=0f; smoothY=0f; gazeX=0f; gazeY=0f }
+        else {
+            smoothX+=(gazeX.coerceIn(-1f,1f)-smoothX)*0.12f
+            smoothY+=(gazeY.coerceIn(-1f,1f)-smoothY)*0.12f
+        }
         val size=min(width*0.18f,height*0.45f)
         if(size<=0f) return
         val t=now/1000.0
-        val breathe=(1.0+0.025*sin(t*2.0)).toFloat()
+        val breathe=if(expression==Expression.SLEEP) 1f else (1.0+0.025*sin(t*2.0)).toFloat()
         val color=when(expression) {
             Expression.HAPPY -> Color.rgb(111,255,198)
             Expression.THINKING -> Color.rgb(160,155,255)

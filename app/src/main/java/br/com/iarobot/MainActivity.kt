@@ -59,11 +59,14 @@ class MainActivity : ComponentActivity() {
     private lateinit var face: RobotFace
     private lateinit var status: TextView
     private lateinit var response: TextView
-    private lateinit var emotionLabel: TextView
-    private lateinit var emotionBar: ProgressBar
-    private lateinit var dailyMoodLabel: TextView
-    private lateinit var dailyMoodBar: ProgressBar
+    private lateinit var moodDonut: MoodDonutView
     private lateinit var controls: LinearLayout
+    private lateinit var modeButton: Button
+    private lateinit var talkButton: Button
+    private lateinit var textButton: Button
+    private lateinit var modelButton: Button
+    private lateinit var stopButton: Button
+    private var mode=CompanionMode.IA
     private var busy=false
     private var ready=false
     private var loadingModel=false
@@ -228,7 +231,7 @@ class MainActivity : ComponentActivity() {
                     listening=false; face.expression=Expression.NORMAL
                     status.text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
                 }
-                VoiceForegroundService.ACTION_STOPPED -> { listening=false; voiceEnabled=false; status.text="Escuta pausada" }
+                VoiceForegroundService.ACTION_STOPPED -> if(!voiceEnabled) { listening=false; status.text=if(mode==CompanionMode.TAMAGOTCHI) "Tamagotchi · toque para brincar" else "Escuta pausada" }
             }
         }
     }
@@ -239,8 +242,6 @@ class MainActivity : ComponentActivity() {
             val shouldSleep=shouldSleepNow(now)
             if(shouldSleep!=sleeping) setSleeping(shouldSleep)
             val mood=companion.view(now,sleeping)
-            emotionLabel.text="${mood.feeling.label} · ${mood.intensity}%"
-            emotionBar.progress=mood.intensity
             val emotionColor=when(mood.feeling) {
                 Feeling.ANGRY -> Color.rgb(255,75,86)
                 Feeling.STRESSED -> Color.rgb(255,180,70)
@@ -248,7 +249,6 @@ class MainActivity : ComponentActivity() {
                 Feeling.HAPPY -> Color.rgb(80,220,160)
                 else -> Color.rgb(85,190,220)
             }
-            emotionBar.progressTintList=ColorStateList.valueOf(emotionColor)
             val wallNow=System.currentTimeMillis()
             val dailyMood=companion.dailyView(wallNow)
             if(dailyMood.annoyances<15) annoyanceHideTriggered=false
@@ -264,8 +264,6 @@ class MainActivity : ComponentActivity() {
                 if(status.text.startsWith("Nilo se escondeu")) status.text="Escutando — diga Ei, "+prefs.getString("name","Nilo")
             }
             face.hidden=now<hideFaceUntil
-            dailyMoodLabel.text="Humor 24h · ${dailyMood.label} · ${dailyMood.score}% · incômodos ${dailyMood.annoyances}"
-            dailyMoodBar.progress=dailyMood.score
             val dailyColor=when {
                 dailyMood.score<20 -> Color.rgb(255,75,86)
                 dailyMood.score<40 -> Color.rgb(255,155,75)
@@ -273,9 +271,10 @@ class MainActivity : ComponentActivity() {
                 dailyMood.score<80 -> Color.rgb(90,220,150)
                 else -> Color.rgb(180,245,100)
             }
-            dailyMoodBar.progressTintList=ColorStateList.valueOf(dailyColor)
+            moodDonut.update(mood.intensity,dailyMood.score,emotionColor,dailyColor)
+            moodDonut.contentDescription="Emoção ${mood.feeling.label} ${mood.intensity} por cento; humor do dia ${dailyMood.label} ${dailyMood.score} por cento"
             if(wallNow-lastMoodSaveAt>=60_000L) persistDailyMood(wallNow)
-            if(sleeping) face.expression=Expression.SLEEP
+            if(sleeping) { face.expression=Expression.SLEEP; face.gazeX=0f; face.gazeY=0f }
             else {
                 val seen=cameraEnabled && now-lastFace<1800
                 val idleExpression=if(now-lastTouch>2000) Behavior.idle((now-lastTouch)/1000,seen) else Expression.NORMAL
@@ -316,6 +315,8 @@ class MainActivity : ComponentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        mode=CompanionMode.fromSaved(prefs.getString("companionMode",null))
+        voiceEnabled=mode==CompanionMode.IA
         sleeping=prefs.getBoolean("sleeping",false)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility=(View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
@@ -323,18 +324,19 @@ class MainActivity : ComponentActivity() {
         root.setBackgroundColor(Color.rgb(4,8,15))
         face=RobotFace(this)
         root.addView(face,FrameLayout.LayoutParams(-1,-1))
-        val top=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(24),dp(12),dp(24),0) }
+        val top=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(12),dp(10),dp(16),0) }
         status=TextView(this).apply { text="IA ROBOT · OFFLINE"; textSize=13f; setTextColor(Color.rgb(145,170,190)) }
         response=TextView(this).apply { textSize=16f; setTextColor(Color.WHITE); maxLines=3; gravity=Gravity.CENTER }
-        emotionLabel=TextView(this).apply { textSize=11f; setTextColor(Color.rgb(145,190,205)) }
-        emotionBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max=100; progressTintList=android.content.res.ColorStateList.valueOf(Color.rgb(80,220,160)); progress=0 }
-        dailyMoodLabel=TextView(this).apply { textSize=11f; setTextColor(Color.rgb(145,190,205)); text="Humor do dia" }
-        dailyMoodBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max=100; progressTintList=ColorStateList.valueOf(Color.rgb(90,220,150)); progress=65 }
-        top.addView(status); top.addView(emotionLabel); top.addView(emotionBar,LinearLayout.LayoutParams(-1,dp(6)))
-        top.addView(dailyMoodLabel); top.addView(dailyMoodBar,LinearLayout.LayoutParams(-1,dp(6))); top.addView(response)
+        moodDonut=MoodDonutView(this).apply { isClickable=true; setOnClickListener { showMoodDetails() } }
+        val header=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
+        header.addView(moodDonut,LinearLayout.LayoutParams(dp(64),dp(64)))
+        header.addView(status,LinearLayout.LayoutParams(0,-2,1f).apply { leftMargin=dp(12) })
+        modeButton=Button(this).apply { isAllCaps=false; textSize=11f; setOnClickListener { setMode(if(mode==CompanionMode.IA) CompanionMode.TAMAGOTCHI else CompanionMode.IA) } }
+        header.addView(modeButton,LinearLayout.LayoutParams(dp(100),dp(48)))
+        top.addView(header); top.addView(response)
         root.addView(top,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
         controls=LinearLayout(this).apply { gravity=Gravity.CENTER; orientation=LinearLayout.HORIZONTAL; setPadding(dp(6),0,dp(6),dp(8)) }
-        button("Falar"){
+        talkButton=button("Falar"){
             voiceEnabled=true
             handler.removeCallbacks(directListenTimeout)
             directListenWindow.arm()
@@ -344,12 +346,13 @@ class MainActivity : ComponentActivity() {
             status.text="Fale agora"
             listen()
         }
-        button("Texto"){askDialog()}
-        button("Parar"){stopCurrent()}
-        button("Modelo"){if(!busy) pickModel.launch(arrayOf("*/*"))}
+        textButton=button("Texto"){askDialog()}
+        stopButton=button("Parar"){stopCurrent()}
+        modelButton=button("Modelo"){if(!busy) pickModel.launch(arrayOf("*/*"))}
         button("Câmera"){toggleCamera()}
         button("Ajustes"){settings()}
         button("Dados"){diagnostics()}
+        refreshModeUi()
         root.addView(controls,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
         face.setOnTouchListener { _,event ->
             if(event.action==MotionEvent.ACTION_DOWN) {
@@ -385,20 +388,53 @@ class MainActivity : ComponentActivity() {
         }
         prefs.edit().putInt("messCadenceVersion",MESS_CADENCE_VERSION).putLong("nextMessAt",nextMessAt).apply()
         handler.post(ticker)
-        initTts()
-        if(modelFile.exists()) loadSavedModel() else {
+        if(mode==CompanionMode.IA) initTts()
+        if(mode==CompanionMode.TAMAGOTCHI) status.text="Tamagotchi · toque para brincar"
+        else if(modelFile.exists()) loadSavedModel() else {
             status.text="Importe um GGUF Qwen para começar."
             listen()
         }
     }
     private fun dp(n:Int)=(n*resources.displayMetrics.density).roundToInt()
-    private fun button(label:String,action:()->Unit) {
-        controls.addView(Button(this).apply {
+    private fun button(label:String,action:()->Unit):Button {
+        val result=Button(this).apply {
             text=label; isAllCaps=false; textSize=12f; minWidth=0; minimumWidth=0
             setPadding(dp(7),0,dp(7),0); setTextColor(Color.WHITE)
             backgroundTintList=ColorStateList.valueOf(Color.rgb(25,42,57))
             setOnClickListener { lastTouch=SystemClock.uptimeMillis(); action() }
-        },LinearLayout.LayoutParams(0,dp(44),1f).apply { setMargins(dp(2),0,dp(2),0) })
+        }
+        controls.addView(result,LinearLayout.LayoutParams(0,dp(44),1f).apply { setMargins(dp(2),0,dp(2),0) })
+        return result
+    }
+    private fun refreshModeUi() {
+        modeButton.text="Modo: ${mode.label}"
+        val aiVisibility=if(mode==CompanionMode.IA) View.VISIBLE else View.GONE
+        talkButton.visibility=aiVisibility
+        textButton.visibility=aiVisibility
+        stopButton.visibility=aiVisibility
+        modelButton.visibility=aiVisibility
+    }
+    private fun setMode(next:CompanionMode) {
+        if(mode==next) return
+        mode=next
+        prefs.edit().putString("companionMode",next.name).apply()
+        clearDirectListen()
+        tts?.stop(); speaking=false
+        if(next==CompanionMode.TAMAGOTCHI) {
+            tts?.shutdown(); tts=null; ttsReady=false
+            if(busy && !loadingModel) { cancelled=true; runCatching { LocalBrainRuntime.brain.cancel() } }
+            voiceEnabled=false; listening=false
+            VoiceForegroundService.send(this,VoiceForegroundService.ACTION_STOP)
+            status.text="Tamagotchi · toque para brincar"
+            playCompanionTone()
+        } else {
+            voiceEnabled=true
+            if(tts==null) initTts()
+            status.text="Modo IA · diga Ei, ${prefs.getString("name","Nilo")}"
+            if(modelFile.isFile && !ready && !loadingModel) loadSavedModel()
+            if(!sleeping) scheduleListen(300)
+        }
+        refreshModeUi()
     }
     private fun loadSavedModel() {
         if(loadingModel || !modelFile.isFile) return
@@ -432,6 +468,7 @@ class MainActivity : ComponentActivity() {
     private fun ask(question:String) {
         val q=question.trim()
         if(q.isEmpty() || busy) return
+        if(mode==CompanionMode.TAMAGOTCHI) { playCompanionTone(); status.text="Tamagotchi · toque para brincar"; return }
         if(companion.ignores(SystemClock.uptimeMillis())) {
             if(Behavior.isInsult(q)) { companion.insult(SystemClock.uptimeMillis()); persistDailyMood() }
             status.text="Ainda tô bravo · volto já"; return
@@ -461,6 +498,12 @@ class MainActivity : ComponentActivity() {
             localMemory.remember(q, quickAnswer)
             setResponse(quickAnswer); status.text="Resposta rápida offline · sem esperar o GGUF"
             face.expression=Expression.HAPPY; speak(quickAnswer); return
+        }
+        if(!prefs.getBoolean("llmEnabled",true)) {
+            val answer=Behavior.scriptedReply(q)
+            companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
+            setResponse(answer); status.text="Resposta programada · LLM desligada"
+            face.expression=Expression.HAPPY; speak(answer); return
         }
         if(!ready) {
             if(modelFile.isFile) {
@@ -530,7 +573,7 @@ class MainActivity : ComponentActivity() {
         handler.removeCallbacks(directListenTimeout)
     }
     private fun listen() {
-        if(!voiceEnabled || !resumed || dead || (busy && !allowVoiceWhileLoading) || listening || speaking || sleeping || shouldSleepNow(SystemClock.uptimeMillis())) return
+        if(mode!=CompanionMode.IA || !voiceEnabled || !resumed || dead || (busy && !allowVoiceWhileLoading) || listening || speaking || sleeping || shouldSleepNow(SystemClock.uptimeMillis())) return
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) { microphonePermission.launch(Manifest.permission.RECORD_AUDIO); return }
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -548,7 +591,6 @@ class MainActivity : ComponentActivity() {
             listening=true
         } else if(command.isBlank()) {
             voiceRetryDelay=500L
-            pauseVoiceForResponse()
             showTransientReaction("Tô aqui. Manda a boa.")
             status.text="Ouvindo você"
             speak(response.text.toString())
@@ -575,6 +617,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun speak(text:String) {
         handler.removeCallbacks(listenAgain)
+        if(mode==CompanionMode.TAMAGOTCHI) { playCompanionTone(); return }
         if(!ttsReady) { status.append(" · voz local não instalada"); scheduleListen(300); return }
         pauseVoiceForResponse()
         speaking=true
@@ -587,18 +630,20 @@ class MainActivity : ComponentActivity() {
         listening=true
     }
     private fun acceptVoiceResults() {
-        if(voiceEnabled && resumed && !sleeping) {
+        if(voiceEnabled && !sleeping) {
             VoiceForegroundService.send(this,VoiceForegroundService.ACTION_ACCEPT_RESULTS)
             listening=true
         }
     }
     private fun toggleCamera() {
         if(busy) return
+        if(sleeping) { status.text="Dormindo · câmera pausada"; return }
         if(cameraEnabled) { stopCamera(); status.text="Câmera desligada"; return }
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED) cameraPermission.launch(Manifest.permission.CAMERA)
         else startCamera()
     }
     private fun startCamera(updateStatus:Boolean=true) {
+        if(sleeping) { resumeCameraAfterSleep=true; return }
         if(cameraEnabled) return
         cameraEnabled=true
         val epoch=++cameraEpoch
@@ -636,7 +681,7 @@ class MainActivity : ComponentActivity() {
                 .addOnSuccessListener { faces ->
                     val found=faces.maxByOrNull { it.boundingBox.width()*it.boundingBox.height() }
                     if(found!=null) ui {
-                        if(cameraEnabled && epoch==cameraEpoch) {
+                        if(cameraEnabled && !sleeping && epoch==cameraEpoch) {
                             lastFace=SystemClock.uptimeMillis()
                             face.gazeX=(1f-2f*found.boundingBox.exactCenterX()/w).coerceIn(-1f,1f)
                             face.gazeY=(2f*found.boundingBox.exactCenterY()/h-1f).coerceIn(-1f,1f)
@@ -653,6 +698,7 @@ class MainActivity : ComponentActivity() {
     private fun resumeCameraIfNeeded() {
         if(!resumeCameraAfterInference) return
         resumeCameraAfterInference=false
+        if(sleeping) { resumeCameraAfterSleep=true; return }
         if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) startCamera(updateStatus=false)
     }
     private fun shouldSleepNow(now:Long):Boolean {
@@ -671,6 +717,7 @@ class MainActivity : ComponentActivity() {
             listening=false
             if(speaking) { tts?.stop(); speaking=false }
             if(cameraEnabled) { resumeCameraAfterSleep=true; stopCamera() }
+            face.gazeX=0f; face.gazeY=0f
             face.expression=Expression.SLEEP
             setResponse("Zzz... acenda a luz ou me dê um chacoalhão.")
             status.text="Dormindo"
@@ -727,6 +774,25 @@ class MainActivity : ComponentActivity() {
             tone.startTone(ToneGenerator.TONE_PROP_BEEP2,160)
         }
     }
+    private fun playCompanionTone() {
+        runCatching {
+            val tone=slipTone ?: ToneGenerator(AudioManager.STREAM_MUSIC,55).also { slipTone=it }
+            val angry=companion.view(SystemClock.uptimeMillis(),sleeping).feeling==Feeling.ANGRY
+            tone.startTone(if(angry) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_ACK,180)
+        }
+    }
+    private fun showMoodDetails() {
+        val short=companion.view(SystemClock.uptimeMillis(),sleeping)
+        val daily=companion.dailyView(System.currentTimeMillis())
+        val details="Emoção agora: ${short.feeling.label} · ${short.intensity}%\n"+
+            "Humor das últimas 24 horas: ${daily.label} · ${daily.score}%\n"+
+            "Incômodos recentes: ${daily.annoyances}\n"+
+            "Estado: ${if(sleeping) "dormindo" else "acordado"}\n"+
+            "Escuta: ${if(voiceEnabled && listening) "ativa" else "pausada"}\n"+
+            "Presença por proximidade: ${if(sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY)!=null) "disponível" else "indisponível"}"
+        AlertDialog.Builder(this).setTitle("Humor do Nilo").setMessage(details)
+            .setPositiveButton("Fechar",null).show()
+    }
     private fun settings() {
         if(busy) return
         val layout=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),0,dp(20),0) }
@@ -734,6 +800,7 @@ class MainActivity : ComponentActivity() {
         val memory=EditText(this).apply { hint="Memória declarada (nome, preferências)"; setText(prefs.getString("memory","")); maxLines=3 }
         val style=EditText(this).apply { hint="Manias, bordões e jeito de brincar"; setText(prefs.getString("style","papagaio brincalhão, piadas curtas e bordões de vez em quando")); maxLines=3 }
         val prefix=CheckBox(this).apply { text="Desativar pensamento Qwen3/3.5"; isChecked=prefs.getBoolean("thinkingPrefix",true) }
+        val llm=CheckBox(this).apply { text="Usar LLM local no modo IA"; isChecked=prefs.getBoolean("llmEnabled",true) }
         layout.addView(name);layout.addView(style);layout.addView(memory)
         layout.addView(TextView(this).apply { text="Conversas, fatos e bordões que eu aprender ficam só neste aparelho. Apagar o histórico também apaga esses aprendizados."; setPadding(0,dp(8),0,dp(8)) })
         layout.addView(Button(this).apply {
@@ -746,10 +813,10 @@ class MainActivity : ComponentActivity() {
                     }.show()
             }
         })
-        layout.addView(TextView(this).apply { text="CPU: 2 threads para resposta e 4 no prompt"; setPadding(0,dp(6),0,dp(6)) });layout.addView(prefix)
+        layout.addView(TextView(this).apply { text="CPU: 2 threads para resposta e 4 no prompt"; setPadding(0,dp(6),0,dp(6)) });layout.addView(llm);layout.addView(prefix)
         AlertDialog.Builder(this).setTitle("Configuração local").setView(layout)
             .setNegativeButton("Cancelar",null).setNeutralButton("Limpar memória"){_,_->prefs.edit().remove("memory").apply()}
-            .setPositiveButton("Salvar"){_,_->prefs.edit().putString("name",name.text.toString().take(32)).putString("style",style.text.toString().take(180)).putString("memory",memory.text.toString().take(160)).putBoolean("thinkingPrefix",prefix.isChecked).apply()}.show()
+            .setPositiveButton("Salvar"){_,_->prefs.edit().putString("name",name.text.toString().take(32)).putString("style",style.text.toString().take(180)).putString("memory",memory.text.toString().take(160)).putBoolean("thinkingPrefix",prefix.isChecked).putBoolean("llmEnabled",llm.isChecked).apply()}.show()
     }
     private fun diagnostics() {
         val info=ActivityManager.MemoryInfo()

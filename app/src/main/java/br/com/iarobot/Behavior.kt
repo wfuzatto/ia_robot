@@ -3,6 +3,15 @@ package br.com.iarobot
 enum class Expression { NORMAL, HAPPY, CURIOUS, LISTENING, THINKING, SPEAKING, SLEEP, SURPRISED, SAD, ANGRY }
 object Behavior {
     private val jokeIndex = java.util.concurrent.atomic.AtomicInteger()
+    fun scriptedReply(question:String):String {
+        val text=question.lowercase(java.util.Locale.ROOT)
+        return when {
+            Regex("\\b(oi|olá|ola|bom dia|boa noite)\\b").containsMatchIn(text) -> "Oi! Tô aqui. Qual é a bagunça de hoje?"
+            Regex("\\b(obrigad[oa]|valeu)\\b").containsMatchIn(text) -> "Valeu! Carinho verbal também conta."
+            Regex("\\b(como vai|tudo bem)\\b").containsMatchIn(text) -> "Tudo ótimo, se ninguém cutucar meu olho!"
+            else -> "Ainda não sei responder isso sem o cérebro local. Posso contar uma piada ou fazer companhia."
+        }
+    }
     /** Instant offline banter keeps the companion responsive while a large GGUF warms up. */
     fun quickReply(question: String): String? {
         val text = question.lowercase(java.util.Locale.ROOT)

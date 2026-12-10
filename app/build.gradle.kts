@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.iarobot"
         minSdk = 28
         targetSdk = 35
-        versionCode = 48
-        versionName = "0.1.47"
+        versionCode = 49
+        versionName = "0.1.48"
         manifestPlaceholders["applicationLabel"] = "IA Robot"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_shared") } }
@@ -64,6 +64,14 @@ android {
             applicationIdSuffix = ".previewfacereset"
             versionNameSuffix = "-preview-companion"
             manifestPlaceholders["applicationLabel"] = "IA Robot · Face e voz"
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug")
+        }
+        create("previewModes") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".previewmodes"
+            versionNameSuffix = "-preview-modes"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Modos"
             signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
                 else signingConfigs.getByName("debug")
         }
