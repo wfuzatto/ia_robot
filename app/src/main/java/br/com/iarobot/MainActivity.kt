@@ -390,8 +390,8 @@ class MainActivity : ComponentActivity() {
         handler.post(ticker)
         if(mode==CompanionMode.IA) initTts()
         if(mode==CompanionMode.TAMAGOTCHI) status.text="Tamagotchi · toque para brincar"
-        else if(modelFile.exists()) loadSavedModel() else {
-            status.text="Importe um GGUF Qwen para começar."
+        else if(prefs.getBoolean("llmEnabled",true) && modelFile.exists()) loadSavedModel() else {
+            status.text=if(prefs.getBoolean("llmEnabled",true)) "Importe um GGUF Qwen para ampliar as respostas." else "Modo IA · respostas programadas"
             listen()
         }
     }
@@ -425,13 +425,15 @@ class MainActivity : ComponentActivity() {
             if(busy && !loadingModel) { cancelled=true; runCatching { LocalBrainRuntime.brain.cancel() } }
             voiceEnabled=false; listening=false
             VoiceForegroundService.send(this,VoiceForegroundService.ACTION_STOP)
+            ready=false
+            worker.execute { LocalBrainRuntime.close() }
             status.text="Tamagotchi · toque para brincar"
             playCompanionTone()
         } else {
             voiceEnabled=true
             if(tts==null) initTts()
             status.text="Modo IA · diga Ei, ${prefs.getString("name","Nilo")}"
-            if(modelFile.isFile && !ready && !loadingModel) loadSavedModel()
+            if(prefs.getBoolean("llmEnabled",true) && modelFile.isFile && !ready && !loadingModel) loadSavedModel()
             if(!sleeping) scheduleListen(300)
         }
         refreshModeUi()
@@ -443,7 +445,12 @@ class MainActivity : ComponentActivity() {
             try {
                 LocalBrainRuntime.load(modelFile)
                 ui {
-                    busy=false; loadingModel=false; allowVoiceWhileLoading=false; ready=true
+                    busy=false; loadingModel=false; allowVoiceWhileLoading=false; ready=mode==CompanionMode.IA && prefs.getBoolean("llmEnabled",true)
+                    if(!ready) {
+                        status.text=if(mode==CompanionMode.TAMAGOTCHI) "Tamagotchi · toque para brincar" else "Modo IA · respostas programadas"
+                        worker.execute { LocalBrainRuntime.close() }
+                        return@ui
+                    }
                     val pending=pendingQuestion; pendingQuestion=null
                     if(pending!=null) ask(pending) else {
                         status.text=if(listening) "Escutando — diga Ei, "+prefs.getString("name","Nilo") else "Modelo pronto · iniciando escuta"
@@ -816,7 +823,13 @@ class MainActivity : ComponentActivity() {
         layout.addView(TextView(this).apply { text="CPU: 2 threads para resposta e 4 no prompt"; setPadding(0,dp(6),0,dp(6)) });layout.addView(llm);layout.addView(prefix)
         AlertDialog.Builder(this).setTitle("Configuração local").setView(layout)
             .setNegativeButton("Cancelar",null).setNeutralButton("Limpar memória"){_,_->prefs.edit().remove("memory").apply()}
-            .setPositiveButton("Salvar"){_,_->prefs.edit().putString("name",name.text.toString().take(32)).putString("style",style.text.toString().take(180)).putString("memory",memory.text.toString().take(160)).putBoolean("thinkingPrefix",prefix.isChecked).putBoolean("llmEnabled",llm.isChecked).apply()}.show()
+            .setPositiveButton("Salvar"){_,_->
+                prefs.edit().putString("name",name.text.toString().take(32)).putString("style",style.text.toString().take(180))
+                    .putString("memory",memory.text.toString().take(160)).putBoolean("thinkingPrefix",prefix.isChecked)
+                    .putBoolean("llmEnabled",llm.isChecked).apply()
+                if(!llm.isChecked) { ready=false; worker.execute { LocalBrainRuntime.close() } }
+                else if(mode==CompanionMode.IA && modelFile.isFile && !ready && !loadingModel) loadSavedModel()
+            }.show()
     }
     private fun diagnostics() {
         val info=ActivityManager.MemoryInfo()
