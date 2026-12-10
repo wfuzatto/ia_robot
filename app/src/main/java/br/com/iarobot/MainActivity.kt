@@ -569,8 +569,8 @@ class MainActivity : ComponentActivity() {
             ttsReady=voice!=null && engine.setVoice(voice)==TextToSpeech.SUCCESS
             engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
                 override fun onStart(id:String?) { ui { speaking=true; face.expression=Expression.SPEAKING } }
-                override fun onDone(id:String?) { ui { speaking=false; face.expression=Expression.NORMAL; scheduleListen(300) } }
-                @Deprecated("Deprecated in Java") override fun onError(id:String?) { ui { speaking=false; face.expression=Expression.NORMAL; scheduleListen(300) } }
+                override fun onDone(id:String?) { ui { speaking=false; face.expression=Expression.NORMAL; acceptVoiceResults(); scheduleListen(300) } }
+                @Deprecated("Deprecated in Java") override fun onError(id:String?) { ui { speaking=false; face.expression=Expression.NORMAL; acceptVoiceResults(); scheduleListen(300) } }
             })
         }
     }
@@ -582,8 +582,16 @@ class MainActivity : ComponentActivity() {
         if(tts?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"reply")!=TextToSpeech.SUCCESS) { speaking=false; scheduleListen(300) }
     }
     private fun pauseVoiceForResponse() {
-        VoiceForegroundService.send(this,VoiceForegroundService.ACTION_PAUSE)
-        listening=false
+        // Keep AudioRecord and Vosk alive while speaking; discard recognized results
+        // to avoid hearing the robot's own TTS without restarting the microphone.
+        VoiceForegroundService.send(this,VoiceForegroundService.ACTION_SUPPRESS_RESULTS)
+        listening=true
+    }
+    private fun acceptVoiceResults() {
+        if(voiceEnabled && resumed && !sleeping) {
+            VoiceForegroundService.send(this,VoiceForegroundService.ACTION_ACCEPT_RESULTS)
+            listening=true
+        }
     }
     private fun toggleCamera() {
         if(busy) return
