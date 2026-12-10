@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
         private val worker = LocalBrainRuntime.worker
         private const val MESS_CADENCE_VERSION = 1
         private const val MESS_INTERVAL_MS = 24 * 60 * 60 * 1_000L
+        private const val DIRECT_LISTEN_WINDOW_MS = 8_000L
     }
     private val cameraWorker = Executors.newSingleThreadExecutor()
     private val handler=Handler(Looper.getMainLooper())
@@ -80,6 +81,12 @@ class MainActivity : ComponentActivity() {
     private var listening=false
     private var voiceEnabled=true
     private var directListenOnce=false
+    private val directListenTimeout=Runnable {
+        if(directListenOnce) {
+            directListenOnce=false
+            if(resumed && voiceEnabled && !sleeping && listening) status.text="Escutando — chame "+prefs.getString("name","Nilo")
+        }
+    }
     private var resumed=false
     private var resumeCameraAfterInference=false
     private var lightLux=0f
@@ -184,6 +191,7 @@ class MainActivity : ComponentActivity() {
             when(intent.action) {
                 VoiceForegroundService.ACTION_READY -> if(voiceEnabled && resumed && (!busy || allowVoiceWhileLoading) && !sleeping) {
                     listening=true; face.expression=Expression.LISTENING
+                    if(directListenOnce) scheduleDirectListenTimeout()
                     status.text=when {
                         directListenOnce -> "Fale agora"
                         allowVoiceWhileLoading -> "Carregando cérebro · pode me chamar"
@@ -197,7 +205,7 @@ class MainActivity : ComponentActivity() {
                         else if(!loadingModel) {
                             val direct=directListenOnce
                             val command=Behavior.commandForListening(text,prefs.getString("name","Nilo").orEmpty(),direct)
-                            if(direct && command!=null) directListenOnce=false
+                            if(direct && command!=null) clearDirectListen()
                             if(!command.isNullOrBlank()) {
                                 val current=pendingQuestion
                                 if(current==null || (command.length>current.length && command.startsWith(current, ignoreCase=true))) {
@@ -331,6 +339,7 @@ class MainActivity : ComponentActivity() {
         controls=LinearLayout(this).apply { gravity=Gravity.CENTER; orientation=LinearLayout.HORIZONTAL; setPadding(dp(6),0,dp(6),dp(8)) }
         button("Falar"){
             voiceEnabled=true
+            handler.removeCallbacks(directListenTimeout)
             directListenOnce=true
             listening=false
             voiceRetryDelay=500L
@@ -513,6 +522,14 @@ class MainActivity : ComponentActivity() {
         face.expression=Expression.NORMAL
         status.text=if(busy) "Interrompendo..." else "Escuta pausada"
     }
+    private fun scheduleDirectListenTimeout() {
+        handler.removeCallbacks(directListenTimeout)
+        handler.postDelayed(directListenTimeout,DIRECT_LISTEN_WINDOW_MS)
+    }
+    private fun clearDirectListen() {
+        directListenOnce=false
+        handler.removeCallbacks(directListenTimeout)
+    }
     private fun listen() {
         if(!voiceEnabled || !resumed || dead || (busy && !allowVoiceWhileLoading) || listening || speaking || sleeping || shouldSleepNow(SystemClock.uptimeMillis())) return
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) { microphonePermission.launch(Manifest.permission.RECORD_AUDIO); return }
@@ -525,7 +542,7 @@ class MainActivity : ComponentActivity() {
     private fun processRecognizedSpeech(transcript:String) {
         val direct=directListenOnce
         val command=Behavior.commandForListening(transcript,prefs.getString("name","Nilo").orEmpty(),direct)
-        if(direct && command!=null) directListenOnce=false
+        if(direct && command!=null) clearDirectListen()
         if(command==null) {
             setResponse("")
             status.text=if(allowVoiceWhileLoading) "Carregando cérebro · pode me chamar" else "Escutando — chame "+prefs.getString("name","Nilo")
