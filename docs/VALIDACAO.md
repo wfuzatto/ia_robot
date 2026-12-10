@@ -109,4 +109,9 @@
 - Com a câmera e a escuta ativas durante a vigília temporária, o aparelho voltou automaticamente ao sono noturno. `appops` deixou de mostrar CAMERA e RECORD_AUDIO em execução; a tela mostrou os olhos fechados e centrados, sem acompanhamento de rosto.
 - O Preview 0.1.49 impede tom e mensagens de vigília ao trocar de modo durante o sono, e evita carregar GGUF enquanto dorme. A verificação de duas chamadas acústicas seguidas ainda está pendente.
 
+## Retomada da escuta após interrupção da fala — Preview 0.1.51
+- A fala local agora trata os callbacks de conclusão, erro e interrupção do Android TTS. Cada resposta recebe um identificador próprio para que um callback atrasado não reative a escuta no meio de outra fala.
+- Confirmar no Moto G06 que uma fala interrompida manualmente e uma fala substituída por outra liberam o Vosk e permitem a chamada seguinte.
+- Compilação e teste acústico da chamada aguardam validação deste Preview.
+
 

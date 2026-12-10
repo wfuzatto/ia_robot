@@ -140,6 +140,8 @@ class MainActivity : ComponentActivity() {
     private var speaking=false
     private var tts: TextToSpeech?=null
     private var ttsReady=false
+    private var replySequence=0L
+    @Volatile private var activeReplyUtterance:String?=null
     private var lastMetrics="Nenhum teste executado."
     private var lastMoodSaveAt=0L
     private var reactionMessageGeneration=0L
@@ -437,6 +439,7 @@ class MainActivity : ComponentActivity() {
         mode=next
         prefs.edit().putString("companionMode",next.name).apply()
         clearDirectListen()
+        activeReplyUtterance=null
         tts?.stop(); speaking=false
         if(next==CompanionMode.TAMAGOTCHI) {
             tts?.shutdown(); tts=null; ttsReady=false
@@ -584,6 +587,7 @@ class MainActivity : ComponentActivity() {
         handler.removeCallbacks(listenAgain)
         clearDirectListen()
         VoiceForegroundService.send(this,VoiceForegroundService.ACTION_STOP)
+        activeReplyUtterance=null
         listening=false; tts?.stop(); speaking=false
         face.expression=Expression.NORMAL
         status.text=if(busy) "Interrompendo..." else "Escuta pausada"
@@ -634,10 +638,25 @@ class MainActivity : ComponentActivity() {
                 ?.sortedByDescending { it.locale.country=="BR" }?.firstOrNull()
             ttsReady=voice!=null && engine.setVoice(voice)==TextToSpeech.SUCCESS
             engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
-                override fun onStart(id:String?) { ui { speaking=true; face.expression=Expression.SPEAKING } }
-                override fun onDone(id:String?) { ui { speaking=false; face.expression=Expression.NORMAL; acceptVoiceResults(); scheduleListen(300) } }
-                @Deprecated("Deprecated in Java") override fun onError(id:String?) { ui { speaking=false; face.expression=Expression.NORMAL; acceptVoiceResults(); scheduleListen(300) } }
+                override fun onStart(id:String?) {
+                    if(id!=activeReplyUtterance) return
+                    ui { if(id==activeReplyUtterance) { speaking=true; face.expression=Expression.SPEAKING } }
+                }
+                override fun onDone(id:String?) = finishReplyUtterance(id)
+                @Deprecated("Deprecated in Java") override fun onError(id:String?) = finishReplyUtterance(id)
+                override fun onStop(id:String?,interrupted:Boolean) = finishReplyUtterance(id)
             })
+        }
+    }
+    private fun finishReplyUtterance(id:String?) {
+        if(id==null || id!=activeReplyUtterance) return
+        ui {
+            if(id!=activeReplyUtterance) return@ui
+            activeReplyUtterance=null
+            speaking=false
+            face.expression=Expression.NORMAL
+            acceptVoiceResults()
+            scheduleListen(300)
         }
     }
     private fun speak(text:String) {
@@ -645,8 +664,10 @@ class MainActivity : ComponentActivity() {
         if(mode==CompanionMode.TAMAGOTCHI) { playCompanionTone(); return }
         if(!ttsReady) { status.append(" · voz local não instalada"); scheduleListen(300); return }
         pauseVoiceForResponse()
+        val utteranceId="reply-${++replySequence}"
+        activeReplyUtterance=utteranceId
         speaking=true
-        if(tts?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"reply")!=TextToSpeech.SUCCESS) { speaking=false; acceptVoiceResults(); scheduleListen(300) }
+        if(tts?.speak(text,TextToSpeech.QUEUE_FLUSH,null,utteranceId)!=TextToSpeech.SUCCESS) finishReplyUtterance(utteranceId)
     }
     private fun pauseVoiceForResponse() {
         // Keep AudioRecord and Vosk alive while speaking; discard recognized results
