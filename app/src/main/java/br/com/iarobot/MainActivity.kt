@@ -258,9 +258,17 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                VoiceForegroundService.ACTION_PARTIAL -> if(mode==CompanionMode.IA && resumed && !busy && !speaking && !sleeping) {
+                VoiceForegroundService.ACTION_PARTIAL -> if(mode==CompanionMode.IA && resumed && !sleeping) {
                     val text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
-                    if(text.isNotBlank()) { lastVoicePartial=text; lastVoicePartialAt=SystemClock.elapsedRealtime(); status.text="Ouvindo: ${text.take(65)}" }
+                    if(text.isNotBlank()) {
+                        lastVoicePartial=text
+                        lastVoicePartialAt=SystemClock.elapsedRealtime()
+                        val direct=directListenWindow.isOpen(SystemClock.uptimeMillis())
+                        val name=prefs.getString("name","Nilo").orEmpty()
+                        if(!busy && !speaking && (direct || Behavior.commandForListening(text,name,false)!=null)) {
+                            status.text="Ouvindo: ${text.take(65)}"
+                        }
+                    }
                 }
                 VoiceForegroundService.ACTION_BACKGROUND_ANSWER -> {
                     setResponse(intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty())
@@ -681,8 +689,7 @@ class MainActivity : ComponentActivity() {
         val command=Behavior.commandForListening(transcript,prefs.getString("name","Nilo").orEmpty(),direct)
         if(direct && command!=null) clearDirectListen()
         if(command==null) {
-            setResponse("")
-            status.text=if(allowVoiceWhileLoading) "Carregando cérebro · pode me chamar" else "Ouvi: ${transcript.take(48)} · diga Ei, "+prefs.getString("name","Nilo")
+            status.text=if(allowVoiceWhileLoading) "Carregando cérebro · pode me chamar" else "Escutando — diga Ei, "+prefs.getString("name","Nilo")
             listening=true
         } else if(command.isBlank()) {
             directListenWindow.arm()
