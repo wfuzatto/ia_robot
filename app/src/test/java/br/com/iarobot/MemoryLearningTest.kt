@@ -47,4 +47,16 @@ class MemoryLearningTest {
         assertTrue(excerpt.length <= 48)
         assertEquals(story, MemoryLearning.excerptAround(story, emptySet(), story.length))
     }
+
+    @Test fun directPersonalQuestionsUseSavedFactsWithoutDependingOnTheLlm() {
+        val facts = mapOf("nome" to "Ana", "cidade" to "Santos", "mãe" to "Lúcia", "gostos" to "samba")
+
+        assertEquals("Você me contou que mora em Santos.",
+            MemoryFactAnswers.answer("Qual cidade eu disse que moro?", facts))
+        assertEquals("Sua mãe se chama Lúcia.",
+            MemoryFactAnswers.answer("Qual é o nome da minha mãe?", facts))
+        assertEquals("Lembro que seu nome é Ana, você mora em Santos, você gosta de samba.",
+            MemoryFactAnswers.answer("O que você lembra sobre mim?", facts))
+        assertEquals(null, MemoryFactAnswers.answer("Qual é a capital da França?", facts))
+    }
 }

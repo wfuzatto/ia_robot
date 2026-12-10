@@ -61,6 +61,76 @@ object MemoryLearning {
     }
 }
 
+/** Answers direct personal-fact questions from local memory instead of asking the tiny LLM to recall. */
+object MemoryFactAnswers {
+    fun answer(question: String, facts: Map<String, String>): String? {
+        val q = MemoryLearning.normalizePhrase(question)
+        fun fact(key: String) = facts[key]?.takeIf { it.isNotBlank() }
+
+        if ((q.contains("o que voce lembra") || q.contains("o que voce sabe")) && q.contains("mim")) {
+            val details = listOfNotNull(
+                fact("nome")?.let { "seu nome é $it" },
+                fact("cidade")?.let { "você mora em $it" },
+                fact("trabalho")?.let { "você trabalha com $it" },
+                fact("gostos")?.let { "você gosta de $it" },
+                fact("preferência")?.let { "você prefere $it" },
+                fact("mãe")?.let { "sua mãe se chama $it" },
+                fact("pai")?.let { "seu pai se chama $it" },
+                fact("irmão")?.let { "seu irmão se chama $it" },
+                fact("irmã")?.let { "sua irmã se chama $it" },
+                fact("filho")?.let { "seu filho se chama $it" },
+                fact("filha")?.let { "sua filha se chama $it" },
+                fact("parceiro")?.let { "seu parceiro se chama $it" },
+                fact("avó")?.let { "sua avó se chama $it" },
+                fact("avô")?.let { "seu avô se chama $it" },
+                fact("pet")?.let { "seu pet se chama $it" }
+            )
+            val shortSummary = details.take(8).joinToString(", ").take(320).trimEnd(' ', ',')
+            return if (details.isEmpty()) "Ainda não guardei fatos sobre você." else "Lembro que $shortSummary."
+        }
+
+        if (q.contains("cidade") && (q.contains("moro") || q.contains("vivo"))) {
+            return fact("cidade")?.let { "Você me contou que mora em $it." }
+        }
+        if (q.contains("onde moro") || q.contains("onde eu moro") || q.contains("onde vivo") || q.contains("onde eu vivo")) {
+            return fact("cidade")?.let { "Você me contou que mora em $it." }
+        }
+        if (q.contains("meu nome") || q.contains("como me chamo") || q.contains("qual nome eu tenho")) {
+            return fact("nome")?.let { "Você me contou que seu nome é $it." }
+        }
+
+        val relation = listOf(
+            "minha mae" to ("mãe" to "Sua mãe"),
+            "meu pai" to ("pai" to "Seu pai"),
+            "meu irmao" to ("irmão" to "Seu irmão"),
+            "minha irma" to ("irmã" to "Sua irmã"),
+            "meu filho" to ("filho" to "Seu filho"),
+            "minha filha" to ("filha" to "Sua filha"),
+            "meu marido" to ("parceiro" to "Seu marido"),
+            "minha esposa" to ("parceiro" to "Sua esposa"),
+            "meu companheiro" to ("parceiro" to "Seu companheiro"),
+            "minha companheira" to ("parceiro" to "Sua companheira"),
+            "minha avo" to ("avó" to "Sua avó"),
+            "meu avo" to ("avô" to "Seu avô")
+        ).firstOrNull { (term, _) -> q.contains(term) }?.second
+        if (relation != null && (q.contains("nome") || q.contains("chama") || q.contains("quem e"))) {
+            return fact(relation.first)?.let { "${relation.second} se chama $it." }
+        }
+
+        if ((q.contains("o que eu gosto") || q.contains("do que eu gosto")) && fact("gostos") != null) {
+            return "Você me contou que gosta de ${fact("gostos")}."
+        }
+        if ((q.contains("o que eu prefiro") || q.contains("qual minha preferencia")) && fact("preferência") != null) {
+            return "Você me contou que prefere ${fact("preferência")}."
+        }
+        if ((q.contains("nome") || q.contains("como se chama") || q.contains("qual o nome")) &&
+            (q.contains("pet") || listOf("cachorro", "cachorra", "gato", "gata", "papagaio", "calopsita").any(q::contains))) {
+            return fact("pet")?.let { "Seu pet se chama $it." }
+        }
+        return null
+    }
+}
+
 /** Keeps a small, searchable conversation journal on this device only. */
 class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db", null, 3) {
     override fun onCreate(db: SQLiteDatabase) {
@@ -94,7 +164,8 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
                     val previous = writableDatabase.rawQuery(
                         "SELECT fact_value FROM memory_facts WHERE fact_key=?", arrayOf(fact.key)
                     ).use { c -> if (c.moveToFirst()) c.getString(0) else "" }
-                    (previous.split("; ") + fact.value).distinctBy { it.lowercase() }.takeLast(5).joinToString("; ").take(240)
+                    (previous.split("; ").filter { it.isNotBlank() } + fact.value)
+                        .distinctBy { it.lowercase() }.takeLast(5).joinToString("; ").take(240)
                 } else fact.value
                 writableDatabase.execSQL(
                     "INSERT OR REPLACE INTO memory_facts(fact_key, fact_value, updated) VALUES(?, ?, ?)",
@@ -120,6 +191,15 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
         readableDatabase.rawQuery(
             "SELECT reply_text FROM memory_catchphrases WHERE trigger_key=? LIMIT 1", arrayOf(key)
         ).use { c -> return if (c.moveToFirst()) c.getString(0) else null }
+    }
+
+    /** Deterministic recall for clear questions about facts the person explicitly shared. */
+    fun learnedFactReply(question: String): String? {
+        val facts = mutableMapOf<String, String>()
+        readableDatabase.rawQuery("SELECT fact_key, fact_value FROM memory_facts", null).use { c ->
+            while (c.moveToNext()) facts[c.getString(0)] = c.getString(1)
+        }
+        return MemoryFactAnswers.answer(question, facts)
     }
 
     /** Return a few recent or keyword-relevant exchanges, bounded for the small on-device model. */

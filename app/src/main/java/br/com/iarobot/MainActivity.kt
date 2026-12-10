@@ -575,6 +575,12 @@ class MainActivity : ComponentActivity() {
             status.text="Bravo · respiro e já volto"
             speak(response.text.toString()); return
         }
+        localMemory.learnedFactReply(q)?.let { rememberedAnswer ->
+            companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
+            localMemory.remember(q,rememberedAnswer)
+            setResponse(rememberedAnswer); status.text="Lembrei de você · memória local"
+            face.expression=Expression.HAPPY; speak(rememberedAnswer); return
+        }
         Behavior.quickReply(q)?.let { quickAnswer ->
             companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
             localMemory.remember(q, quickAnswer)

@@ -462,6 +462,12 @@ class VoiceForegroundService : Service() {
                     updateNotification("Nilo ficou bravo · carinho ajuda a fazer as pazes")
                     return@execute
                 }
+                memory.learnedFactReply(command)?.let { rememberedAnswer ->
+                    companion.conversation(now)
+                    persistMood(prefs, companion)
+                    publishBackgroundAnswer(prefs, memory, command, rememberedAnswer)
+                    return@execute
+                }
                 Behavior.quickReply(command)?.let { quickAnswer ->
                     companion.conversation(now)
                     persistMood(prefs, companion)
