@@ -37,8 +37,13 @@ class BehaviorTest {
         assertEquals("me faz rir",recovered)
         assertTrue(Behavior.quickReply(recovered!!)!!.isNotBlank())
         assertEquals("me faça rir",Behavior.commandForListening("Ei me faça rir!","Nilo",false))
+        assertEquals("me faz rir",Behavior.commandForListening("nino me faz rir","Nilo",false))
+        assertEquals("me faz rir",Behavior.commandForListening("Ei, Milo, me faz rir!","Nilo",false))
         assertNull(Behavior.commandForListening("a conversa me faz rir","Nilo",false))
         assertNull(Behavior.commandForListening("em deixa a janela aberta","Nilo",false))
+        assertNull(Behavior.commandForListening("nino me faz rir","Robo",false))
+        assertNull(Behavior.commandForListening("nino abre a janela","Nilo",false))
+        assertNull(Behavior.commandForListening("me faz rir","Nilo",false))
     }
     @Test fun targetWakePhraseRoutesToAnImmediateJoke() {
         val command = Behavior.commandForListening("Ei, Nilo, me faz rir","Nilo",false)

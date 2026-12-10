@@ -204,3 +204,9 @@
 - Em leitura posterior no Moto, o diagnóstico registrou RMS 0,65%, pico 4,52%, hipótese parcial “o” (88 s) e frase final “ma” (5 s); a tela permaneceu em **Escutando** e conservou “Não lembro.”. O final sem chamada não acionou resposta, confirmando que esse áudio é filtrado sem iniciar inferência.
 - A mesma sessão Android `VOICE_RECOGNITION` do `.preview164` (`session 17873`, `silenced:false`) continuava ativa na leitura posterior; não houve reinício periódico observado.
 - A fala sem chamada foi exercitada no aparelho. A chamada humana ainda precisa confirmar que “Ei, Nilo, me faz rir” gera transcrição e resposta.
+
+### Preview 0.1.65 — tolerância limitada a erro no nome — 2026-12-10
+- Para o robô chamado Nilo, pedidos explícitos de piada são recuperados se o Vosk transcrever o nome como “Nino” ou “Milo”, inclusive com “Ei” antes do nome. A recuperação continua limitada a frases de piada conhecidas; outros pedidos precisam do nome configurado e fala sem chamada segue descartada.
+- Testes unitários cobrem as duas confusões, o prefixo “Ei”, nomes diferentes, pedidos não listados e fala sem palavra de chamada.
+- A variante `previewModesVoice` agora instala como `br.com.iarobot.preview165` (versionCode 66), preservando o `.preview164` e seus dados para comparação no Moto G06.
+- Validação acústica da chamada humana ainda pendente.

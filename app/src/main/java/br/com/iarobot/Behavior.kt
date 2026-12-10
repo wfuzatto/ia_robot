@@ -46,10 +46,13 @@ object Behavior {
         return withoutGreeting.substring(match.range.last + 1).trim().trimStart(',', '.', ':', ';', '!', '?', '-').trim()
     }
 
-    private fun recoverExplicitJokeAfterWakeMiss(transcript: String): String? {
-        // Vosk can drop the robot's name and hear “Ei” as “em”. Recover only a short,
-        // unmistakable joke request so unrelated background speech still stays ignored.
-        val nearMiss = Regex("(?i)^\\s*(?:em|ei|hey|oi)\\s+(.+?)\\s*[.!?]*\\s*$").matchEntire(transcript)
+    private fun recoverExplicitJokeAfterWakeMiss(transcript: String, robotName: String): String? {
+        // Vosk may hear “Ei” as “em”, or mistake Nilo for “Nino”/“Milo”. Recover only
+        // an explicit short joke request; ordinary background speech still needs the exact name.
+        val nameGuess = if (robotName.trim().equals("Nilo", ignoreCase = true)) "(?:nino|milo)" else "(?!)"
+        val greetingPrefix = "(?:em|ei|hey|oi)\\s*[,;:!?-]?\\s+"
+        val nameGuessPrefix = "$nameGuess\\s*[,;:!?-]?\\s+"
+        val nearMiss = Regex("(?i)^\\s*(?:$greetingPrefix(?:$nameGuessPrefix)?|$nameGuessPrefix)(.+?)\\s*[.!?]*\\s*$").matchEntire(transcript)
             ?: return null
         val command = nearMiss.groupValues[1].trim()
         val normalized = java.text.Normalizer.normalize(command.lowercase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD)
@@ -68,7 +71,7 @@ object Behavior {
 
     fun commandForListening(transcript: String, robotName: String, direct: Boolean): String? {
         if (direct) return transcript.trim().takeIf { it.isNotEmpty() }
-        return commandAfterWakeWord(transcript, robotName) ?: recoverExplicitJokeAfterWakeMiss(transcript)
+        return commandAfterWakeWord(transcript, robotName) ?: recoverExplicitJokeAfterWakeMiss(transcript, robotName)
     }
 
     fun isInsult(text: String): Boolean = Regex("(?i)(?<![\\p{L}\\p{N}])(burro|burra|idiota|imbecil|inutil|lixo|babaca|otario|retardado|desgracado)(?![\\p{L}\\p{N}])").containsMatchIn(text)
