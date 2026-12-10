@@ -75,6 +75,14 @@ android {
             signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
                 else signingConfigs.getByName("debug")
         }
+        create("previewModesVoice") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".previewmodesvoice"
+            versionNameSuffix = "-preview-voice"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Voz"
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug")
+        }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
