@@ -183,3 +183,12 @@
 - Em **Dados**, Vosk aparece pronto, captura do serviço ativa, Android reporta `VOICE_RECOGNITION`, leitura recente de 0,04% e pico de 0,04%; não havia hipótese parcial/final. O diagnóstico do Android mostrou a sessão do `.preview162` ativa e `silenced:false` por cerca de oito minutos, sem ciclo de abre/fecha nesse intervalo.
 - Cancelei uma edição de texto de teste antes de enviar; ela não entrou no diário. A tela voltou a **Escutando**.
 - A chamada acústica feita por uma pessoa continua pendente. Captura aberta e RMS de ambiente não comprovam reconhecimento: falar “Ei, Nilo, me faz rir” perto do Moto e conferir hipótese parcial/final e resposta.
+
+### Preview 0.1.63 — lembranças e escuta no Moto G06
+- Perguntas pessoais com pelo menos dois termos relevantes agora citam a fala original encontrada no diário, sem pedir que o Qwen pequeno reconstrua o detalhe. Perguntas anteriores são excluídas da busca como fonte para evitar eco. Testes cobrem uma lembrança no índice 900 de 1.000 e uma pergunta mais recente com os mesmos termos.
+- GitHub Actions [run 48603423306](https://github.com/wfuzatto/ia_robot/actions/runs/48603423306) passou em testes unitários, Release e todas as variantes Preview. Artefato `16433706083`.
+- Instalado como `br.com.iarobot.preview163`, versão `0.1.63-preview-0.1.63` (versionCode 64). APK PreviewModesVoice SHA-256: `CD01C26145B22122263A55B9B3780B71AE6E1255C354744554F28F57BA7E9CE9`.
+- O `.preview162` foi parado sem desinstalar; seu GGUF e demais arquivos foram preservados. O `.preview163` é uma instalação paralela nova e não precisou do GGUF para o ensaio de memória.
+- Ensaio local sintético: após guardar “Quando eu era crianca minha avo me ensinou fazer pao de queijo em Campinas”, perguntei “O que minha avo me ensinou a fazer em Campinas”. O Nilo respondeu “Achei no nosso diário: ‘Quando eu era crianca minha avo me ensinou fazer pao de queijo em Campinas’.” A resposta saiu da memória local sem inferência.
+- Apaguei as conversas sintéticas; **Ver o que aprendi** confirmou que não restaram fatos, bordões nem conversas.
+- O app abriu em **Escutando**; Android reportou uma única sessão `VOICE_RECOGNITION` do `.preview163` com `silenced:false`. **Falar** mostrou “Fale agora” e, sem fala, voltou a **Escutando** após 15 s. A chamada acústica humana segue pendente; captura e entrada de texto não comprovam reconhecimento de voz.
