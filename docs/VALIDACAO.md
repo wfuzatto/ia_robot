@@ -221,4 +221,4 @@
 - Corrigido o rótulo que permanecia nos números do benchmark depois de uma resposta: o fim da fala agora restaura “Escutando” ou o estado apropriado (janela de **Falar**, Tamagotchi ou sono). Sem voz TTS local, a resposta em texto continua visível e o status retorna ao standby após dois segundos.
 - Uma frase reconhecida sem chamada mostra por 1,8 s “Frase sem chamada”, depois volta ao standby; ela continua sem acionar resposta ou inferência. O aviso “Tô aqui. Manda a boa.” da janela de **Falar** agora usa o texto correto em TTS.
 - Testes unitários novos verificam o retorno a **Escutando**, a preservação da janela manual e a prioridade de sono/Tamagotchi.
-- A variante usa `br.com.iarobot.preview166` (versionCode 67), instalada ao lado dos outros pacotes para preservar modelo e dados anteriores. Compilação/CI e ensaio no aparelho ainda pendentes nesta revisão; a chamada falada por uma pessoa segue necessária para validar a rota acústica.
+- A variante usa `br.com.iarobot.preview166` (versionCode 67), instalada ao lado dos outros pacotes para preservar modelo e dados anteriores. A chamada falada por uma pessoa continua pendente para validar a rota acústica.
