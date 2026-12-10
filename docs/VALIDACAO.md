@@ -85,3 +85,7 @@
 - A face vermelha deve durar apenas os 10 segundos da reação curta. Humor diário baixo continua visível na barra e no jeito de responder, mas não deixa a expressão zangada presa à tela.
 - Com escuta ativa, confirmar que a face volta a mostrar que está ouvindo quando os 10 segundos acabam, mesmo se o humor diário permanecer baixo.
 
+## Instalação paralela — Preview 0.1.42
+- `previewCurrent` usa `br.com.iarobot.previewcurrent` para testar a correção sem atualizar nem remover uma cópia assinada com outra chave.
+- O pacote paralelo tem memória e modelo privados; importar novamente o GGUF antes de validar inferência. O Preview original e seus dados ficam instalados.
+

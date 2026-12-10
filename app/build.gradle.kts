@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.iarobot"
         minSdk = 28
         targetSdk = 35
-        versionCode = 42
-        versionName = "0.1.41"
+        versionCode = 43
+        versionName = "0.1.42"
         manifestPlaceholders["applicationLabel"] = "IA Robot"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_shared") } }
@@ -48,6 +48,14 @@ android {
             applicationIdSuffix = ".previewsafe"
             versionNameSuffix = "-preview-safe"
             manifestPlaceholders["applicationLabel"] = "IA Robot · Teste seguro"
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug")
+        }
+        create("previewCurrent") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".previewcurrent"
+            versionNameSuffix = "-preview-current"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Correção atual"
             signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
                 else signingConfigs.getByName("debug")
         }
