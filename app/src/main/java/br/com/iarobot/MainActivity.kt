@@ -231,7 +231,14 @@ class MainActivity : ComponentActivity() {
                     listening=false; face.expression=Expression.NORMAL
                     status.text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
                 }
-                VoiceForegroundService.ACTION_STOPPED -> if(!voiceEnabled) { listening=false; status.text=if(mode==CompanionMode.TAMAGOTCHI) "Tamagotchi · toque para brincar" else "Escuta pausada" }
+                VoiceForegroundService.ACTION_STOPPED -> if(!voiceEnabled) {
+                    listening=false
+                    status.text=when {
+                        sleeping -> "Dormindo"
+                        mode==CompanionMode.TAMAGOTCHI -> "Tamagotchi · toque para brincar"
+                        else -> "Escuta pausada"
+                    }
+                }
             }
         }
     }
@@ -390,8 +397,12 @@ class MainActivity : ComponentActivity() {
         handler.post(ticker)
         if(mode==CompanionMode.IA) initTts()
         if(mode==CompanionMode.TAMAGOTCHI) status.text="Tamagotchi · toque para brincar"
-        else if(prefs.getBoolean("llmEnabled",true) && modelFile.exists()) loadSavedModel() else {
-            status.text=if(prefs.getBoolean("llmEnabled",true)) "Importe um GGUF Qwen para ampliar as respostas." else "Modo IA · respostas programadas"
+        else if(!sleeping && prefs.getBoolean("llmEnabled",true) && modelFile.exists()) loadSavedModel() else {
+            status.text=when {
+                sleeping -> "Dormindo"
+                prefs.getBoolean("llmEnabled",true) -> "Importe um GGUF Qwen para ampliar as respostas."
+                else -> "Modo IA · respostas programadas"
+            }
             listen()
         }
     }
@@ -427,13 +438,13 @@ class MainActivity : ComponentActivity() {
             VoiceForegroundService.send(this,VoiceForegroundService.ACTION_STOP)
             ready=false
             worker.execute { LocalBrainRuntime.close() }
-            status.text="Tamagotchi · toque para brincar"
-            playCompanionTone()
+            status.text=if(sleeping) "Dormindo" else "Tamagotchi · toque para brincar"
+            if(!sleeping) playCompanionTone()
         } else {
             voiceEnabled=true
             if(tts==null) initTts()
-            status.text="Modo IA · diga Ei, ${prefs.getString("name","Nilo")}"
-            if(prefs.getBoolean("llmEnabled",true) && modelFile.isFile && !ready && !loadingModel) loadSavedModel()
+            status.text=if(sleeping) "Dormindo" else "Modo IA · diga Ei, ${prefs.getString("name","Nilo")}"
+            if(!sleeping && prefs.getBoolean("llmEnabled",true) && modelFile.isFile && !ready && !loadingModel) loadSavedModel()
             if(!sleeping) scheduleListen(300)
         }
         refreshModeUi()
@@ -731,6 +742,7 @@ class MainActivity : ComponentActivity() {
         } else {
             companion.wakeHappy(SystemClock.uptimeMillis()); persistDailyMood()
             VoiceForegroundService.send(this,VoiceForegroundService.ACTION_WAKE)
+            if(mode==CompanionMode.IA && prefs.getBoolean("llmEnabled",true) && modelFile.isFile && !ready && !loadingModel) loadSavedModel()
             face.expression=Expression.SURPRISED
             showTransientReaction("Acordei! Qual é a boa?")
             status.text="Acordei · pronto pra bagunça"
