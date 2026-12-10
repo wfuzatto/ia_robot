@@ -88,4 +88,8 @@
 ## Instalação paralela — Preview 0.1.42
 - `previewCurrent` usa `br.com.iarobot.previewcurrent` para testar a correção sem atualizar nem remover uma cópia assinada com outra chave.
 - O pacote paralelo tem memória e modelo privados; importar novamente o GGUF antes de validar inferência. O Preview original e seus dados ficam instalados.
+- Validação física em Moto G06: pacote 0.1.42 instalado sem remover `br.com.iarobot.previewsafe`; modelo Qwen3 0.6B importado e reconhecido com 461 MB; Vosk pronto e captura ativa.
+- Benchmark no aparelho: 20 tokens, TTFT 3.622 ms, total 5.235 ms, 11,78 tokens/s; RAM disponível 1.274 MB depois do benchmark, bateria 28 °C e estado térmico 0. A amostra é curta e não compara perguntas idênticas ao benchmark anterior.
+- Teste facial: 12 cutucões deixaram a barra diária em 0% e a face vermelha durante a reação; depois de 12 segundos voltou para “Escutando”. No 15º incômodo, escondeu a face por 10 segundos e voltou à escuta.
+- Ainda falta a chamada acústica feita por uma pessoa perto do telefone; o teste de texto acima não valida reconhecimento real da palavra de chamada.
 
