@@ -129,6 +129,7 @@
 - Repetir benchmark e conferir consumo de CPU/temperatura após 15 minutos; a inferência Vosk continua usando buffers PCM de 200 ms.
 
 ## Proximidade no Tamagotchi — Preview 0.1.57
+- O APK usa o pacote separado `br.com.iarobot.preview157` porque o Preview anterior foi assinado por outra chave; instalar lado a lado preserva todos os dados existentes. Este pacote inicia sem GGUF importado e com suas próprias preferências.
 - O Moto G06 anuncia o sensor `sip3510_ps`; o app só o registra quando a Activity está visível, o modo Tamagotchi está ativo e Nilo está acordado.
 - Manter o sensor coberto por 650 ms em luz acima de 2 lux deve produzir um tom e reação carinhosa; afastar e repetir antes de 15 segundos não deve gerar outra reação. Luz baixa, sono, modo IA e saída da tela devem cancelar o gesto.
 - O diagnóstico de voz do Preview 0.1.56 no aparelho mostrou Vosk pronto, `AudioRecord` ativo e não silenciado pelo Android, leitura recente, mas RMS 0% e nenhuma hipótese enquanto não havia fala humana presente. Uma frase sintética emitida pelo computador também não formou hipótese; sem confirmar que o alto-falante do computador estava sendo captado pelo telefone, esse ensaio não determina a precisão do Vosk.

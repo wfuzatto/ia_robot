@@ -77,9 +77,9 @@ android {
         }
         create("previewModesVoice") {
             initWith(getByName("release"))
-            applicationIdSuffix = ".previewmodesvoice"
-            versionNameSuffix = "-preview-voice"
-            manifestPlaceholders["applicationLabel"] = "IA Robot · Voz"
+            applicationIdSuffix = ".preview157"
+            versionNameSuffix = "-preview-0.1.57"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Preview 0.1.57"
             signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
                 else signingConfigs.getByName("debug")
         }
