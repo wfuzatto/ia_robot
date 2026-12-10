@@ -499,7 +499,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun ask(question:String) {
         val q=question.trim()
-        if(q.isEmpty() || busy) return
+        if(q.isEmpty() || (busy && !(loadingModel && allowVoiceWhileLoading))) return
         if(mode==CompanionMode.TAMAGOTCHI) { playCompanionTone(); status.text="Tamagotchi · toque para brincar"; return }
         if(companion.ignores(SystemClock.uptimeMillis())) {
             if(Behavior.isInsult(q)) { companion.insult(SystemClock.uptimeMillis()); persistDailyMood() }
@@ -538,17 +538,16 @@ class MainActivity : ComponentActivity() {
             face.expression=Expression.HAPPY; speak(answer); return
         }
         if(!ready) {
-            if(modelFile.isFile) {
-                val current=pendingQuestion
-                if(current==null || (q.length>current.length && q.startsWith(current, ignoreCase=true))) pendingQuestion=q
-                if(!loadingModel) loadSavedModel()
-                setResponse("")
-                status.text="Carregando o cérebro · seu pedido ficou na fila"
-                face.expression=Expression.LISTENING
-                return
+            if(modelFile.isFile && !loadingModel) loadSavedModel()
+            val answer=Behavior.scriptedReply(q)
+            companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
+            localMemory.remember(q,answer)
+            setResponse(answer)
+            status.text=when {
+                modelFile.isFile -> "Resposta rápida offline · GGUF carrega ao fundo"
+                else -> "Resposta programada offline · GGUF opcional"
             }
-            val message="Meu cérebro ainda não foi importado. Toque em Modelo e escolha um arquivo GGUF."
-            setResponse(message); status.text=message; speak(message); return
+            face.expression=Expression.HAPPY; speak(answer); return
         }
         val b=LocalBrainRuntime.brain
         companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()

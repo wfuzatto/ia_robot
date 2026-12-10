@@ -17,6 +17,9 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.os.PowerManager
+import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import java.io.File
@@ -31,6 +34,14 @@ class VoiceForegroundService : Service() {
     private var paused = false
     private var pauseRequested = false
     @Volatile private var suppressVoiceResults = false
+    @Volatile private var backgroundSpeechActive = false
+    @Volatile private var discardVoiceUntilElapsed = 0L
+    private var backgroundTts: TextToSpeech? = null
+    private var backgroundTtsReady = false
+    private var backgroundTtsUnavailable = false
+    private var pendingBackgroundSpeech: String? = null
+    private var activeBackgroundUtterance: String? = null
+    private var backgroundSpeechSequence = 0L
     private var directListenUntil = 0L
     private val inferenceBusy = AtomicBoolean(false)
     private var stopped = false
@@ -109,11 +120,15 @@ class VoiceForegroundService : Service() {
         when (intent?.action) {
             ACTION_STOP -> { cancelCaptureRecovery(); stopVoice(); broadcast(ACTION_STOPPED); stopSelf(); return START_NOT_STICKY }
             ACTION_SUPPRESS_RESULTS -> suppressVoiceResults = true
-            ACTION_ACCEPT_RESULTS -> suppressVoiceResults = false
+            ACTION_ACCEPT_RESULTS -> {
+                suppressVoiceResults = false
+                discardVoiceUntilElapsed = SystemClock.elapsedRealtime() + SELF_SPEECH_COOLDOWN_MS
+            }
             ACTION_PAUSE -> {
                 cancelCaptureRecovery()
                 captureRequestedAtWallMs = 0L
                 if (!hasMicrophonePermission()) { stopSelf(); return START_NOT_STICKY }
+                stopBackgroundSpeech()
                 paused = true
                 pauseRequested = true
                 ensureForeground("Dormindo ou pensando · microfone pausado")
@@ -168,7 +183,7 @@ class VoiceForegroundService : Service() {
                         broadcast(ACTION_READY)
                     }
                     override fun onText(text: String) {
-                        if (suppressVoiceResults) return
+                        if (voiceResultsAreSuppressed()) return
                         broadcast(ACTION_TEXT, text)
                         val prefs = getSharedPreferences("robot", MODE_PRIVATE)
                         val name = prefs.getString("name", "Nilo").orEmpty()
@@ -186,7 +201,7 @@ class VoiceForegroundService : Service() {
                         } else showListeningNotification(prefs)
                     }
                     override fun onPartial(text: String) {
-                        if (!suppressVoiceResults && isAppVisible()) broadcast(ACTION_PARTIAL, text)
+                        if (!voiceResultsAreSuppressed() && isAppVisible()) broadcast(ACTION_PARTIAL, text)
                     }
                     override fun onAudioHeartbeat(levelPercent: Int) {
                         AudioCaptureDiagnostics.update(levelPercent)
@@ -267,6 +282,9 @@ class VoiceForegroundService : Service() {
 
     private fun isAppVisible() = getSharedPreferences("robot", MODE_PRIVATE).getBoolean(KEY_APP_VISIBLE, false)
 
+    private fun voiceResultsAreSuppressed() = suppressVoiceResults || backgroundSpeechActive ||
+        SystemClock.elapsedRealtime() < discardVoiceUntilElapsed
+
     private fun hasMicrophonePermission() = ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     private fun isNight() = LocalTime.now().hour >= 22 || LocalTime.now().hour < 6
@@ -274,6 +292,7 @@ class VoiceForegroundService : Service() {
     private fun shouldSleepNow() = isNight() && (!hasLightSensor || lightLux < 20f) && SystemClock.elapsedRealtime() >= awakeOverrideUntil
 
     private fun setServiceSleeping(value: Boolean, message: String) {
+        if (value) stopBackgroundSpeech()
         if (sleeping == value) {
             if (value) {
                 captureRequestedAtWallMs = 0L
@@ -401,7 +420,6 @@ class VoiceForegroundService : Service() {
         val memory = LocalMemory(this)
         val modelFile = File(filesDir, "model.gguf")
         LocalBrainRuntime.worker.execute {
-            var keepPendingCommand = false
             try {
                 val now = SystemClock.uptimeMillis()
                 val companion = CompanionState(
@@ -425,19 +443,13 @@ class VoiceForegroundService : Service() {
                     companion.conversation(now)
                     persistMood(prefs, companion)
                     val acknowledgement="Combinado! Quando você disser ‘${phrase.trigger}’, eu respondo ‘${phrase.reply}’."
-                    memory.remember(command, acknowledgement)
-                    saveAnswerForCommand(prefs, command, acknowledgement)
-                    updateNotification("Nilo: $acknowledgement")
-                    broadcast(ACTION_BACKGROUND_ANSWER, acknowledgement)
+                    publishBackgroundAnswer(prefs, memory, command, acknowledgement)
                     return@execute
                 }
                 memory.learnedCatchphraseReply(command)?.let { learnedReply ->
                     companion.conversation(now)
                     persistMood(prefs, companion)
-                    memory.remember(command, learnedReply)
-                    saveAnswerForCommand(prefs, command, learnedReply)
-                    updateNotification("Nilo: $learnedReply")
-                    broadcast(ACTION_BACKGROUND_ANSWER, learnedReply)
+                    publishBackgroundAnswer(prefs, memory, command, learnedReply)
                     return@execute
                 }
                 if (Behavior.isInsult(command)) {
@@ -447,9 +459,16 @@ class VoiceForegroundService : Service() {
                     updateNotification("Nilo ficou bravo · carinho ajuda a fazer as pazes")
                     return@execute
                 }
-                if (!modelFile.exists()) {
-                    keepPendingCommand = true
-                    updateNotification("Ouvi seu pedido · abra o app e importe o GGUF")
+                Behavior.quickReply(command)?.let { quickAnswer ->
+                    companion.conversation(now)
+                    persistMood(prefs, companion)
+                    publishBackgroundAnswer(prefs, memory, command, quickAnswer)
+                    return@execute
+                }
+                if (!prefs.getBoolean("llmEnabled", true) || !modelFile.isFile) {
+                    companion.conversation(now)
+                    persistMood(prefs, companion)
+                    publishBackgroundAnswer(prefs, memory, command, Behavior.scriptedReply(command))
                     return@execute
                 }
                 companion.conversation(now)
@@ -469,10 +488,7 @@ class VoiceForegroundService : Service() {
                 if (stopped) return@execute
                 val answer = result.text.substringAfterLast("</think>").trim().take(500)
                 if (answer.isNotBlank()) {
-                    memory.remember(command, answer)
-                    saveAnswerForCommand(prefs, command, answer)
-                    updateNotification("Nilo: $answer")
-                    broadcast(ACTION_BACKGROUND_ANSWER, answer)
+                    publishBackgroundAnswer(prefs, memory, command, answer)
                 } else updateNotification("Não consegui pensar numa resposta · tente de novo")
             } catch (error: Throwable) {
                 if (!stopped) updateNotification("Falha na resposta local: ${error.message ?: error.javaClass.simpleName}")
@@ -482,12 +498,132 @@ class VoiceForegroundService : Service() {
                 inferenceBusy.set(false)
                 prefs.edit().putBoolean(KEY_INFERENCE_BUSY, false).apply()
                 val pending = prefs.getString(KEY_PENDING_COMMAND, null)
-                if (!keepPendingCommand && pending == command) clearPendingIfCurrent(prefs, command)
-                if (!keepPendingCommand && pending != null && pending != command && !stopped) {
+                if (pending == command) clearPendingIfCurrent(prefs, command)
+                if (pending != null && pending != command && !stopped) {
                     handler.post { if (!paused && !stopped) handleBackgroundCommand(pending) }
                 }
             }
         }
+    }
+
+    private fun publishBackgroundAnswer(
+        prefs: android.content.SharedPreferences,
+        memory: LocalMemory,
+        command: String,
+        answer: String
+    ) {
+        memory.remember(command, answer)
+        saveAnswerForCommand(prefs, command, answer)
+        updateNotification("Nilo: $answer")
+        broadcast(ACTION_BACKGROUND_ANSWER, answer)
+        speakBackground(answer)
+    }
+
+    /** Lazily uses an installed, offline Portuguese Android voice; no custom TARS model is loaded. */
+    private fun speakBackground(text: String) {
+        val safeText = text.trim().take(260)
+        if (safeText.isBlank()) return
+        handler.post {
+            if (stopped || sleeping) return@post
+            if (backgroundTtsUnavailable) return@post
+            if (backgroundTts == null) {
+                pendingBackgroundSpeech = safeText
+                backgroundTts = try {
+                    TextToSpeech(applicationContext) { result ->
+                        handler.post { onBackgroundTtsInitialized(result) }
+                    }
+                } catch (_: Exception) {
+                    backgroundTtsUnavailable = true
+                    pendingBackgroundSpeech = null
+                    updateNotification("Nilo: $safeText · voz offline indisponível")
+                    null
+                }
+                return@post
+            }
+            if (!backgroundTtsReady) {
+                pendingBackgroundSpeech = safeText
+                return@post
+            }
+            playBackgroundSpeech(safeText)
+        }
+    }
+
+    private fun onBackgroundTtsInitialized(result: Int) {
+        val engine = backgroundTts ?: return
+        if (result != TextToSpeech.SUCCESS) {
+            backgroundTtsReady = false
+            backgroundTtsUnavailable = true
+            backgroundTts = null
+            runCatching { engine.shutdown() }
+            val queued = pendingBackgroundSpeech
+            pendingBackgroundSpeech = null
+            updateNotification(queued?.let { "Nilo: $it · voz offline indisponível" } ?: "Voz offline indisponível · resposta ficou no texto")
+            return
+        }
+        val localPortugueseVoice = engine.voices
+            ?.filter {
+                !it.isNetworkConnectionRequired && it.locale.language == "pt" &&
+                    !it.features.orEmpty().contains("notInstalled")
+            }
+            ?.sortedByDescending { it.locale.country == "BR" }
+            ?.firstOrNull()
+        if (localPortugueseVoice == null || engine.setVoice(localPortugueseVoice) != TextToSpeech.SUCCESS) {
+            backgroundTtsReady = false
+            backgroundTtsUnavailable = true
+            val queued = pendingBackgroundSpeech
+            pendingBackgroundSpeech = null
+            engine.shutdown()
+            backgroundTts = null
+            updateNotification(queued?.let { "Nilo: $it · voz portuguesa offline não instalada" } ?: "Voz portuguesa offline não instalada · resposta ficou no texto")
+            return
+        }
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) = Unit
+            override fun onDone(utteranceId: String?) = finishBackgroundSpeech(utteranceId)
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) = finishBackgroundSpeech(utteranceId)
+            override fun onStop(utteranceId: String?, interrupted: Boolean) = finishBackgroundSpeech(utteranceId)
+        })
+        backgroundTtsReady = true
+        val queued = pendingBackgroundSpeech
+        pendingBackgroundSpeech = null
+        if (queued != null && !stopped && !sleeping) playBackgroundSpeech(queued)
+    }
+
+    private fun playBackgroundSpeech(text: String) {
+        val engine = backgroundTts ?: return
+        val id = "background-reply-${++backgroundSpeechSequence}"
+        activeBackgroundUtterance = id
+        backgroundSpeechActive = true
+        val parameters = Bundle().apply { putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, id) }
+        if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, parameters, id) != TextToSpeech.SUCCESS) {
+            finishBackgroundSpeech(id)
+        }
+    }
+
+    private fun finishBackgroundSpeech(utteranceId: String?) {
+        if (utteranceId == null) return
+        handler.post {
+            if (activeBackgroundUtterance != utteranceId) return@post
+            activeBackgroundUtterance = null
+            backgroundSpeechActive = false
+            discardVoiceUntilElapsed = SystemClock.elapsedRealtime() + SELF_SPEECH_COOLDOWN_MS
+            if (!stopped && !sleeping) {
+                val name = getSharedPreferences("robot", MODE_PRIVATE).getString("name", "Nilo")
+                updateNotification("Escutando offline · diga Ei, $name")
+            }
+        }
+    }
+
+    private fun stopBackgroundSpeech() {
+        backgroundSpeechActive = false
+        pendingBackgroundSpeech = null
+        activeBackgroundUtterance = null
+        val engine = backgroundTts
+        backgroundTts = null
+        backgroundTtsReady = false
+        runCatching { engine?.stop() }
+        runCatching { engine?.shutdown() }
     }
 
     private fun saveAnswerForCommand(prefs: android.content.SharedPreferences, command: String, answer: String) {
@@ -510,6 +646,7 @@ class VoiceForegroundService : Service() {
     private fun stopVoice() {
         stopped = true
         captureRequestedAtWallMs = 0L
+        stopBackgroundSpeech()
         if (inferenceBusy.get()) runCatching { LocalBrainRuntime.brain.cancel() }
         voice?.close()
         voice = null
@@ -547,6 +684,7 @@ class VoiceForegroundService : Service() {
         private const val CAPTURE_STABLE_RESET_MS = 30_000L
         private const val CAPTURE_WATCHDOG_INTERVAL_MS = 5_000L
         private const val CAPTURE_WATCHDOG_STALE_MS = 8_000L
+        private const val SELF_SPEECH_COOLDOWN_MS = 1_200L
 
         fun send(context: android.content.Context, action: String) {
             val intent = Intent(context, VoiceForegroundService::class.java).setAction(action)

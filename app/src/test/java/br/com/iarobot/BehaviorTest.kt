@@ -36,4 +36,8 @@ class BehaviorTest {
         assertTrue(Behavior.quickReply("me conta uma piada")!!.isNotBlank())
         assertNull(Behavior.quickReply("qual é a previsão do tempo?"))
     }
+    @Test fun scriptedFallbackAnswersWithoutAnImportedModel() {
+        assertTrue(Behavior.scriptedReply("Oi, tudo bem?").isNotBlank())
+        assertTrue(Behavior.scriptedReply("qualquer pergunta nova").contains("tô aqui"))
+    }
 }

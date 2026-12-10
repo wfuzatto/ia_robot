@@ -13,8 +13,9 @@ O mesmo Nilo mantém nome, humor de 10 segundos, humor de 24 horas, cuidados, so
 ## Modo IA
 
 - Mantém as mesmas reações rápidas e o mesmo humor. Vosk local escuta a chamada; TTS local fala quando disponível.
-- Uma opção separada ativa a LLM GGUF. Desligada, o app responde com frases programadas. Ligada, perguntas sem resposta programada seguem para o modelo já carregado no processo.
-- Durante TTS, a captura fica aberta e seus resultados são descartados, retornando após a fala. A câmera pausa durante inferência e sono.
+- Uma opção separada ativa a LLM GGUF. Desligada ou sem GGUF, o app responde com piadas e frases programadas sem esperar o modelo. Ligada, perguntas sem resposta programada seguem para o modelo já carregado no processo.
+- Durante TTS, a captura fica aberta e seus resultados e o eco curto após a fala são descartados. A câmera pausa durante inferência e sono.
+- Com a tela apagada, o serviço fala respostas usando uma voz portuguesa local, carregada sob demanda; se nenhuma voz offline estiver instalada, a resposta continua disponível na notificação.
 
 ## Transição suave
 
