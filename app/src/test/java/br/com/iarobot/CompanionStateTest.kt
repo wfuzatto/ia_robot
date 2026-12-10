@@ -53,11 +53,24 @@ class CompanionStateTest {
     @Test fun expiredAngerReturnsToListeningFaceEvenWhenDailyMoodStaysLow() {
         val state=CompanionState(0, initialDailyMood=10)
         state.insult(1_000)
-        assertEquals(Expression.ANGRY,FaceMood.expression(state.view(1_000,false).feeling,false,true,false))
+        assertEquals(Expression.ANGRY,FaceMood.expression(state.view(1_000,false).feeling,false,true,false,Expression.NORMAL))
         val afterExpiry=state.view(11_000,false)
         assertEquals(Feeling.CALM,afterExpiry.feeling)
-        assertEquals(Expression.LISTENING,FaceMood.expression(afterExpiry.feeling,false,true,false))
-        assertEquals(null,FaceMood.expression(afterExpiry.feeling,true,true,false))
+        assertEquals(Expression.LISTENING,FaceMood.expression(afterExpiry.feeling,false,true,false,Expression.NORMAL))
+        assertEquals(Expression.THINKING,FaceMood.expression(afterExpiry.feeling,true,true,false,Expression.NORMAL))
+    }
+
+    @Test fun dailyAngryLabelDoesNotLockFaceIntoAngryExpression() {
+        val state=CompanionState(0,initialDailyMood=10)
+        state.insult(1_000)
+        val afterExpiry=state.view(11_000,false)
+        assertEquals("Bravo",state.dailyView().label)
+        assertEquals(Expression.LISTENING,FaceMood.expression(afterExpiry.feeling,false,true,false,Expression.NORMAL))
+    }
+
+    @Test fun idleFaceAlwaysReplacesAnOldAngryExpression() {
+        assertEquals(Expression.NORMAL,FaceMood.expression(Feeling.CALM,false,false,false,Expression.NORMAL))
+        assertEquals(Expression.SPEAKING,FaceMood.expression(Feeling.CALM,false,false,true,Expression.NORMAL))
     }
 
     @Test fun affectionMakesItHappyForTenSeconds() {
@@ -89,3 +102,4 @@ class CompanionStateTest {
         assertEquals(Feeling.HAPPY, state.view(3_000L, false).feeling)
     }
 }
+

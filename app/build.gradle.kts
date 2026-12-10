@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.iarobot"
         minSdk = 28
         targetSdk = 35
-        versionCode = 43
-        versionName = "0.1.42"
+        versionCode = 45
+        versionName = "0.1.44"
         manifestPlaceholders["applicationLabel"] = "IA Robot"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_shared") } }
@@ -59,6 +59,14 @@ android {
             signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
                 else signingConfigs.getByName("debug")
         }
+        create("previewFaceReset") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".previewfacereset"
+            versionNameSuffix = "-preview-face-reset"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Face reset"
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug")
+        }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -72,4 +80,5 @@ dependencies {
     implementation("com.alphacephei:vosk-android:0.3.75")
     testImplementation("junit:junit:4.13.2")
 }
+
 

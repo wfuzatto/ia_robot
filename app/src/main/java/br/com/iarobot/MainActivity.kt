@@ -269,12 +269,11 @@ class MainActivity : ComponentActivity() {
             }
             dailyMoodBar.progressTintList=ColorStateList.valueOf(dailyColor)
             if(wallNow-lastMoodSaveAt>=60_000L) persistDailyMood(wallNow)
-            val moodExpression=FaceMood.expression(mood.feeling,busy,listening,speaking)
             if(sleeping) face.expression=Expression.SLEEP
-            else if(moodExpression!=null) face.expression=moodExpression
-            else if(!busy && !listening && !speaking) {
+            else {
                 val seen=cameraEnabled && now-lastFace<1800
-                if(now-lastTouch>2000) face.expression=Behavior.idle((now-lastTouch)/1000,seen)
+                val idleExpression=if(now-lastTouch>2000) Behavior.idle((now-lastTouch)/1000,seen) else Expression.NORMAL
+                face.expression=FaceMood.expression(mood.feeling,busy,listening,speaking,idleExpression)
                 if(!seen) { face.gazeX=0f; face.gazeY=0f }
             }
             updateMess()
@@ -799,4 +798,5 @@ class MainActivity : ComponentActivity() {
         if(speaking) { tts?.stop(); speaking=false }
     }
 }
+
 

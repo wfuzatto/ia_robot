@@ -53,7 +53,7 @@ jobs:
             printf '%s' "$IA_ROBOT_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
             echo "IA_ROBOT_RELEASE_STORE_FILE=$KEYSTORE" >> "$GITHUB_ENV"
           fi
-      - run: gradle --no-daemon :app:testDebugUnitTest :app:assembleRelease :app:assemblePreview :app:assemblePreviewSafe :app:assemblePreviewCurrent
+      - run: gradle --no-daemon :app:testDebugUnitTest :app:assembleRelease :app:assemblePreview :app:assemblePreviewSafe :app:assemblePreviewCurrent :app:assemblePreviewFaceReset
         env:
           IA_ROBOT_RELEASE_STORE_PASSWORD: ${{ secrets.IA_ROBOT_RELEASE_STORE_PASSWORD }}
           IA_ROBOT_RELEASE_KEY_ALIAS: ${{ secrets.IA_ROBOT_RELEASE_KEY_ALIAS }}
@@ -66,4 +66,6 @@ jobs:
             app/build/outputs/apk/preview/app-preview.apk
             app/build/outputs/apk/previewSafe/app-previewSafe.apk
             app/build/outputs/apk/previewCurrent/app-previewCurrent.apk
+            app/build/outputs/apk/previewFaceReset/app-previewFaceReset.apk
           if-no-files-found: error
+

@@ -14,12 +14,19 @@ enum class Feeling(val label: String, val expression: Expression) {
 
 data class FeelingView(val feeling: Feeling, val intensity: Int, val ignores: Boolean)
 object FaceMood {
-    /** Short reactions own the face; once they expire, active listening becomes visible again. */
-    fun expression(feeling: Feeling, busy: Boolean, listening: Boolean, speaking: Boolean): Expression? = when {
+    /** Always returns a face so a one-shot expression cannot remain stuck on screen. */
+    fun expression(
+        feeling: Feeling,
+        busy: Boolean,
+        listening: Boolean,
+        speaking: Boolean,
+        idleExpression: Expression
+    ): Expression = when {
+        busy -> Expression.THINKING
+        speaking -> Expression.SPEAKING
         feeling != Feeling.CALM -> feeling.expression
-        busy || speaking -> null
         listening -> Expression.LISTENING
-        else -> null
+        else -> idleExpression
     }
 }
 
@@ -209,3 +216,4 @@ class CompanionState(
 
     private companion object { const val DAY_MS = 86_400_000L }
 }
+
