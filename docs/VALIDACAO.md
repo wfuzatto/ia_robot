@@ -118,5 +118,14 @@
 - O modal Dados compara a flag de captura do serviço com as sessões de gravação que o Android reporta, indica silenciamento pelo sistema e informa a idade da última hipótese parcial e final.
 - Esses dados são mantidos apenas na Activity durante a sessão; nenhum áudio é armazenado.
 - Usar esse quadro para separar captura ausente/silenciada de fala não reconhecida.
+- No Moto G06, uma leitura anterior mostrou Vosk pronto, captura ativa e uma gravação `VOICE_RECOGNITION` não silenciada; como ninguém falou naquele momento, hipótese parcial e frase completa permaneceram vazias. Isso confirma a sessão aberta, mas não que a voz chegou ao reconhecedor.
+- Na inspeção seguinte, às 01:52 locais, a tela mostrou `Dormindo`; o AppOps registrou que a sessão `RECORD_AUDIO` havia terminado cerca de seis minutos antes. Não usar esse estado para avaliar a chamada: acordar pelo botão **Falar**, pela luz ou pelo acelerômetro antes do teste acústico.
+
+## Captura recuperável e medidor de sinal — Preview 0.1.53
+- A captura usa `AudioRecord` diretamente para reconhecer leituras negativas/sem amostras, encaminhar o erro ao serviço e permitir recuperação com espera progressiva, sem depender de uma exceção não tratada no leitor do SDK.
+- Um watchdog confere o avanço da leitura a cada cinco segundos e reinicia uma sessão sem progresso por oito segundos; a espera progressiva só volta ao início depois de 30 segundos estáveis.
+- **Dados** mostra a idade da última leitura e o nível RMS aproximado. Apenas horário e nível ficam em memória; o buffer PCM não é salvo nem enviado.
+- Validar no Moto: silêncio contínuo por 10 minutos sem reinícios, nível que muda ao falar, chamada acústica, erro real do microfone seguido de retomada e liberação da captura durante sono.
+- Repetir benchmark e conferir consumo de CPU/temperatura após 15 minutos; a inferência Vosk continua usando buffers PCM de 200 ms.
 
 

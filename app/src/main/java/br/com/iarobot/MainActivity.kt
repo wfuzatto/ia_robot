@@ -899,7 +899,10 @@ class MainActivity : ComponentActivity() {
         }
         val now=SystemClock.elapsedRealtime()
         fun elapsedSince(at:Long)=if(at<=0L) "nunca" else "há "+((now-at).coerceAtLeast(0L)/1000)+" s"
-        val details="ABI: "+Build.SUPPORTED_ABIS.joinToString()+ "\nRAM disponível: "+info.availMem/1048576+" MB\nRAM total: "+info.totalMem/1048576+" MB\nModelo: "+modelFile.length()/1048576+" MB\nVoz: "+voiceMode+"\nModelo de voz pronto: "+prefs.getBoolean("voiceModelLoaded",false)+"\nCaptura do serviço: "+prefs.getBoolean("voiceCapturing",false)+"\nGravações vistas pelo Android: "+recordingState+"\nÚltima hipótese parcial: "+lastVoicePartial+" ("+elapsedSince(lastVoicePartialAt)+")\nÚltima frase completa: "+lastVoiceFinal+" ("+elapsedSince(lastVoiceFinalAt)+")\nTemperatura bateria: "+temp+" °C\nEstado térmico Android: "+thermal+"\nVoz TTS local: "+ttsReady+"\n"+lastMetrics
+        val audioHeartbeatAt=AudioCaptureDiagnostics.lastReadAtWallMs
+        val audioLevel=AudioCaptureDiagnostics.levelPercent
+        val audioHeartbeat=if(audioHeartbeatAt<=0L) "nunca" else "há "+((System.currentTimeMillis()-audioHeartbeatAt).coerceAtLeast(0L)/1000)+" s · nível "+audioLevel+"%"
+        val details="ABI: "+Build.SUPPORTED_ABIS.joinToString()+ "\nRAM disponível: "+info.availMem/1048576+" MB\nRAM total: "+info.totalMem/1048576+" MB\nModelo: "+modelFile.length()/1048576+" MB\nVoz: "+voiceMode+"\nModelo de voz pronto: "+prefs.getBoolean("voiceModelLoaded",false)+"\nCaptura do serviço: "+prefs.getBoolean("voiceCapturing",false)+"\nGravações vistas pelo Android: "+recordingState+"\nÚltima leitura do microfone: "+audioHeartbeat+"\nÚltima hipótese parcial: "+lastVoicePartial+" ("+elapsedSince(lastVoicePartialAt)+")\nÚltima frase completa: "+lastVoiceFinal+" ("+elapsedSince(lastVoiceFinalAt)+")\nTemperatura bateria: "+temp+" °C\nEstado térmico Android: "+thermal+"\nVoz TTS local: "+ttsReady+"\n"+lastMetrics
         AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(details)
             .setNeutralButton("Benchmark"){_,_->ask("Diga em duas frases o que é um robô de companhia.")}.setPositiveButton("Fechar",null).show()
     }

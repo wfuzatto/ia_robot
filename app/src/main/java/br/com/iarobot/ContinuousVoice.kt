@@ -7,8 +7,6 @@ import android.os.SystemClock
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
-import org.vosk.android.RecognitionListener
-import org.vosk.android.SpeechService
 import org.vosk.android.StorageService
 
 /** A single local AudioRecord stream; unlike Android SpeechRecognizer, silence never ends it. */
@@ -18,31 +16,33 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
         fun onReady()
         fun onText(text: String)
         fun onPartial(text: String)
+        fun onAudioHeartbeat(levelPercent: Int)
         fun onError(error: String)
     }
 
     private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private var model: Model? = null
-    private var recognizer: Recognizer? = null
-    private var speech: SpeechService? = null
+    private var capture: RecoverableAudioCapture? = null
     private var preparing = false
-    private var requested = false
-    private var closed = false
+    @Volatile private var reopenModel: Model? = null
+    @Volatile private var reopenScheduled = false
+    @Volatile private var requested = false
+    @Volatile private var closed = false
     private val captureGeneration = VoiceCaptureGeneration()
-    private var activeCaptureGeneration = 0L
+    @Volatile private var activeCaptureGeneration = 0L
     private var lastPartialAt = 0L
     private var lastPartialText = ""
 
     val isModelLoaded: Boolean get() = model != null
-    val isCapturing: Boolean get() = speech != null && requested
+    val isCapturing: Boolean get() = capture?.isActive == true && requested
+    val isCaptureRequested: Boolean get() = requested && !closed
 
     @Synchronized fun start() {
         if (closed) return
         requested = true
-        speech?.let {
+        capture?.takeIf { it.isActive }?.let {
             val generation = activeCaptureGeneration
-            it.setPause(false)
             main.post { if (isCurrentRequest(generation)) listener.onReady() }
             return
         }
@@ -78,25 +78,25 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
     @Synchronized fun pause() {
         requested = false
         captureGeneration.invalidate()
-        // SpeechService.setPause() only stops decoding; its AudioRecord keeps capturing.
-        // Release the stream for inference and sleep while retaining the loaded Vosk model.
+        main.removeCallbacksAndMessages(CAPTURE_REOPEN_TOKEN)
+        reopenScheduled = false
+        reopenModel = null
+        // Release AudioRecord for sleep or shutdown while retaining the loaded Vosk model.
         releaseCapture()
     }
 
     @Synchronized fun resume() {
         if (closed) return
         requested = true
-        val active = speech
-        if (active != null) {
-            val generation = activeCaptureGeneration
-            active.setPause(false)
-            main.post { if (isCurrentRequest(generation)) listener.onReady() }
-        } else start()
+        start()
     }
 
     @Synchronized fun stop() {
         requested = false
         captureGeneration.invalidate()
+        main.removeCallbacksAndMessages(CAPTURE_REOPEN_TOKEN)
+        reopenScheduled = false
+        reopenModel = null
         releaseCapture()
     }
 
@@ -105,32 +105,53 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
         closed = true
         requested = false
         captureGeneration.invalidate()
-        releaseCapture()
-        model?.close()
-        model = null
+        main.removeCallbacksAndMessages(CAPTURE_REOPEN_TOKEN)
+        reopenScheduled = false
+        reopenModel = null
+        if (releaseCapture()) closeModel()
     }
 
     private fun startCapture(loadedModel: Model) {
-        if (!requested || closed || speech != null) return
-        val generation = captureGeneration.begin()
-        activeCaptureGeneration = generation
-        try {
-            val rec = Recognizer(loadedModel, SAMPLE_RATE)
-            val capture = SpeechService(rec, SAMPLE_RATE)
-            recognizer = rec
-            speech = capture
-            if (!capture.startListening(object : RecognitionListener {
-                override fun onResult(hypothesis: String) = deliver(hypothesis, generation)
-                override fun onFinalResult(hypothesis: String) = deliver(hypothesis, generation)
-                override fun onPartialResult(hypothesis: String) = deliverPartial(hypothesis, generation)
-                override fun onError(error: Exception) = fail("Microfone local falhou: ${error.message ?: error.javaClass.simpleName}", generation)
-                override fun onTimeout() = Unit
-            })) {
-                fail("O fluxo contínuo já estava ativo.", generation)
+        if (!requested || closed) return
+        val previous = capture
+        if (previous != null) {
+            if (previous.isAlive) {
+                if (previous.isActive) {
+                    val currentGeneration = activeCaptureGeneration
+                    main.post { if (isCurrentRequest(currentGeneration)) listener.onReady() }
+                    return
+                }
+                scheduleCaptureReopen(loadedModel)
                 return
             }
-            main.post { if (isCurrentRequest(generation)) listener.onReady() }
+            capture = null
+        }
+        val generation = captureGeneration.begin()
+        activeCaptureGeneration = generation
+        var rec: Recognizer? = null
+        var active: RecoverableAudioCapture? = null
+        try {
+            val createdRecognizer = Recognizer(loadedModel, SAMPLE_RATE)
+            rec = createdRecognizer
+            val createdCapture = RecoverableAudioCapture.create(
+                createdRecognizer,
+                SAMPLE_RATE.toInt(),
+                onFinal = { deliver(it, generation) },
+                onPartial = { deliverPartial(it, generation) },
+                onHeartbeat = { deliverHeartbeat(it, generation) },
+                onError = { fail("Microfone local falhou: ${it.message ?: it.javaClass.simpleName}", generation) },
+                onStopped = { stopped -> onCaptureStopped(stopped) }
+            )
+            active = createdCapture
+            capture = createdCapture
+            createdCapture.start {
+                main.post { if (isCurrentRequest(generation)) listener.onReady() }
+            }
         } catch (error: Exception) {
+            if (active == null) runCatching { rec?.close() }
+            else if (active.stopAndJoin()) {
+                if (capture === active) capture = null
+            }
             fail("Não consegui abrir o microfone: ${error.message ?: error.javaClass.simpleName}", generation)
         }
     }
@@ -152,37 +173,69 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
         main.post { if (isCurrentRequest(generation)) listener.onPartial(text) }
     }
 
-    private fun fail(message: String, generation: Long) {
-        synchronized(this) {
-            if (!isCurrentRequest(generation)) return
-            requested = false
-            releaseCapture()
-        }
+    private fun deliverHeartbeat(levelPercent: Int, generation: Long) {
+        if (!isCurrentRequest(generation)) return
+        main.post { if (isCurrentRequest(generation)) listener.onAudioHeartbeat(levelPercent) }
+    }
+
+    private fun onCaptureStopped(stopped: RecoverableAudioCapture) {
         main.post {
             synchronized(this) {
-                if (!closed && !requested && captureGeneration.isCurrent(generation)) listener.onError(message)
+                if (capture === stopped) capture = null
+                if (closed && capture == null) closeModel()
             }
         }
     }
 
-    private fun isCurrentRequest(generation: Long): Boolean = synchronized(this) {
-        !closed && requested && activeCaptureGeneration == generation && captureGeneration.isCurrent(generation)
+    private fun scheduleCaptureReopen(loadedModel: Model) {
+        reopenModel = loadedModel
+        if (reopenScheduled) return
+        reopenScheduled = true
+        main.postDelayed({
+            synchronized(this) {
+                reopenScheduled = false
+                val waitingModel = reopenModel
+                reopenModel = null
+                if (requested && !closed && waitingModel != null) startCapture(waitingModel)
+            }
+        }, CAPTURE_REOPEN_DELAY_MS, CAPTURE_REOPEN_TOKEN)
     }
 
-    private fun releaseCapture() {
-        val active = speech
-        speech = null
+    private fun fail(message: String, generation: Long) {
+        main.post {
+            var notify = false
+            synchronized(this) {
+                if (isCurrentRequest(generation)) {
+                    requested = false
+                    releaseCapture()
+                    notify = !closed && !requested && captureGeneration.isCurrent(generation)
+                }
+            }
+            if (notify) listener.onError(message)
+        }
+    }
+
+    private fun isCurrentRequest(generation: Long): Boolean =
+        !closed && requested && activeCaptureGeneration == generation && captureGeneration.isCurrent(generation)
+
+    private fun releaseCapture(): Boolean {
+        val active = capture ?: run { activeCaptureGeneration = 0L; return true }
         activeCaptureGeneration = 0L
-        val rec = recognizer
-        recognizer = null
-        try { active?.cancel() } catch (_: Exception) { }
-        try { active?.shutdown() } catch (_: Exception) { }
-        try { rec?.close() } catch (_: Exception) { }
+        val stopped = active.stopAndJoin()
+        if (stopped && capture === active) capture = null
+        return stopped
+    }
+
+    private fun closeModel() {
+        model?.close()
+        model = null
     }
 
     companion object {
         const val MODEL_ASSET = "vosk-model-pt"
         const val MODEL_FOLDER = "voice-models"
         private const val SAMPLE_RATE = 16_000f
+        private const val CAPTURE_REOPEN_DELAY_MS = 250L
+        private val CAPTURE_REOPEN_TOKEN = Any()
     }
 }

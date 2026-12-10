@@ -40,6 +40,23 @@ class VoiceForegroundService : Service() {
         if (!paused && !sleeping && !stopped && hasMicrophonePermission()) resumeVoiceCapture()
     }
     private val captureStable = Runnable { captureRetryBackoff.reset() }
+    private var captureRequestedAtWallMs = 0L
+    private val captureWatchdog = object : Runnable {
+        override fun run() {
+            if (!paused && !sleeping && !stopped && hasMicrophonePermission()) {
+                val engine = voice
+                if (engine?.isCaptureRequested == true && engine.isModelLoaded &&
+                    AudioCaptureHealth.isStale(
+                        captureRequestedAtWallMs,
+                        AudioCaptureDiagnostics.lastReadAtWallMs,
+                        System.currentTimeMillis(),
+                        CAPTURE_WATCHDOG_STALE_MS
+                    )
+                ) recoverStalledCapture()
+            }
+            handler.postDelayed(this, CAPTURE_WATCHDOG_INTERVAL_MS)
+        }
+    }
     private val sensorManager by lazy { getSystemService(SENSOR_SERVICE) as SensorManager }
     private var hasLightSensor = false
     private var lightLux = 0f
@@ -83,6 +100,7 @@ class VoiceForegroundService : Service() {
         sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sensorManager.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_NORMAL) }
         sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensorManager.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_NORMAL) }
         handler.post(sleepTicker)
+        handler.postDelayed(captureWatchdog, CAPTURE_WATCHDOG_INTERVAL_MS)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -94,6 +112,7 @@ class VoiceForegroundService : Service() {
             ACTION_ACCEPT_RESULTS -> suppressVoiceResults = false
             ACTION_PAUSE -> {
                 cancelCaptureRecovery()
+                captureRequestedAtWallMs = 0L
                 if (!hasMicrophonePermission()) { stopSelf(); return START_NOT_STICKY }
                 paused = true
                 pauseRequested = true
@@ -104,6 +123,7 @@ class VoiceForegroundService : Service() {
             }
             ACTION_SLEEP -> {
                 cancelCaptureRecovery()
+                captureRequestedAtWallMs = 0L
                 if (!hasMicrophonePermission()) { stopSelf(); return START_NOT_STICKY }
                 ensureForeground("Dormindo · luz ou chacoalhão me acordam")
                 setServiceSleeping(true, "Dormindo · luz ou chacoalhão me acordam")
@@ -119,6 +139,7 @@ class VoiceForegroundService : Service() {
                 suppressVoiceResults = false
                 if (sleeping || getSharedPreferences("robot", MODE_PRIVATE).getBoolean("sleeping", false)) {
                     cancelCaptureRecovery()
+                    captureRequestedAtWallMs = 0L
                     sleeping = true
                     paused = true
                     pauseRequested = true
@@ -137,6 +158,7 @@ class VoiceForegroundService : Service() {
                 val engine = voice ?: ContinuousVoice(this, object : ContinuousVoice.Listener {
                     override fun onLoading() = updateNotification("Preparando reconhecimento local…")
                     override fun onReady() {
+                        captureRequestedAtWallMs = System.currentTimeMillis()
                         handler.removeCallbacks(captureRetry)
                         handler.removeCallbacks(captureStable)
                         handler.postDelayed(captureStable, CAPTURE_STABLE_RESET_MS)
@@ -166,7 +188,11 @@ class VoiceForegroundService : Service() {
                     override fun onPartial(text: String) {
                         if (!suppressVoiceResults && isAppVisible()) broadcast(ACTION_PARTIAL, text)
                     }
+                    override fun onAudioHeartbeat(levelPercent: Int) {
+                        AudioCaptureDiagnostics.update(levelPercent)
+                    }
                     override fun onError(error: String) {
+                        captureRequestedAtWallMs = 0L
                         handler.removeCallbacks(captureStable)
                         getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("voiceCapturing", false).apply()
                         updateNotification(error)
@@ -174,6 +200,7 @@ class VoiceForegroundService : Service() {
                         scheduleCaptureRetry()
                     }
                 }).also { voice = it }
+                captureRequestedAtWallMs = System.currentTimeMillis()
                 engine.resume()
             }
         }
@@ -249,6 +276,7 @@ class VoiceForegroundService : Service() {
     private fun setServiceSleeping(value: Boolean, message: String) {
         if (sleeping == value) {
             if (value) {
+                captureRequestedAtWallMs = 0L
                 cancelCaptureRecovery()
                 paused = true
                 pauseRequested = true
@@ -262,6 +290,7 @@ class VoiceForegroundService : Service() {
         pauseRequested = value
         getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("sleeping", value).apply()
         if (value) {
+            captureRequestedAtWallMs = 0L
             cancelCaptureRecovery()
             voice?.pause()
             getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("voiceCapturing", false).apply()
@@ -317,8 +346,18 @@ class VoiceForegroundService : Service() {
     }
 
     private fun resumeVoiceCapture() {
+        captureRequestedAtWallMs = System.currentTimeMillis()
         if (voice != null) voice?.resume()
         else onStartCommand(Intent(this, VoiceForegroundService::class.java).setAction(ACTION_RESUME), 0, 0)
+    }
+
+    private fun recoverStalledCapture() {
+        captureRequestedAtWallMs = 0L
+        handler.removeCallbacks(captureStable)
+        voice?.stop()
+        getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("voiceCapturing", false).apply()
+        updateNotification("A leitura do microfone parou · tentando retomar")
+        scheduleCaptureRetry()
     }
 
     private fun scheduleCaptureRetry() {
@@ -470,6 +509,7 @@ class VoiceForegroundService : Service() {
 
     private fun stopVoice() {
         stopped = true
+        captureRequestedAtWallMs = 0L
         if (inferenceBusy.get()) runCatching { LocalBrainRuntime.brain.cancel() }
         voice?.close()
         voice = null
@@ -505,6 +545,8 @@ class VoiceForegroundService : Service() {
         private const val CHANNEL_ID = "voice_service"
         private const val NOTIFICATION_ID = 1401
         private const val CAPTURE_STABLE_RESET_MS = 30_000L
+        private const val CAPTURE_WATCHDOG_INTERVAL_MS = 5_000L
+        private const val CAPTURE_WATCHDOG_STALE_MS = 8_000L
 
         fun send(context: android.content.Context, action: String) {
             val intent = Intent(context, VoiceForegroundService::class.java).setAction(action)

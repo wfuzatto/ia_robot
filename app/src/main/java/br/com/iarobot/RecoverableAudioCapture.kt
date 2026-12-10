@@ -1,0 +1,204 @@
+package br.com.iarobot
+
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.SystemClock
+import org.vosk.Recognizer
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** Owns one microphone stream and converts read failures into recoverable app callbacks. */
+internal class RecoverableAudioCapture private constructor(
+    private val recorder: AudioRecord,
+    private val recognizer: Recognizer,
+    private val bufferSamples: Int,
+    private val onFinal: (String) -> Unit,
+    private val onPartial: (String) -> Unit,
+    private val onHeartbeat: (Int) -> Unit,
+    private val onError: (Exception) -> Unit,
+    private val onStopped: (RecoverableAudioCapture) -> Unit
+) {
+    @Volatile private var running = false
+    @Volatile private var worker: Thread? = null
+    private val recorderReleased = AtomicBoolean(false)
+    private val recognizerClosed = AtomicBoolean(false)
+
+    val isActive: Boolean get() = running && worker?.isAlive == true
+    val isAlive: Boolean get() = worker?.isAlive == true
+
+    fun start(onStarted: () -> Unit) {
+        recorder.startRecording()
+        if (recorder.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+            throw IOException("O Android não iniciou a gravação do microfone.")
+        }
+        running = true
+        val thread = Thread({ readLoop() }, "IA-Robot-Vosk-Audio").apply { isDaemon = true }
+        worker = thread
+        thread.start()
+        onStarted()
+    }
+
+    /** Stops the blocking AudioRecord read and waits for the recognizer to release its model handle. */
+    fun stopAndJoin(): Boolean {
+        running = false
+        stopRecorder()
+        val thread = worker
+        if (thread == null) {
+            releaseResources()
+            return true
+        }
+        if (thread !== Thread.currentThread()) {
+            thread.interrupt()
+            try { thread.join(STOP_WAIT_MS) } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+            if (thread.isAlive) {
+                releaseRecorder()
+                try { thread.join(FORCED_STOP_WAIT_MS) } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
+            }
+        }
+        val stopped = !thread.isAlive
+        if (stopped) releaseResources()
+        return stopped
+    }
+
+    private fun readLoop() {
+        try {
+            val buffer = ShortArray(bufferSamples)
+            var lastHeartbeatAt = 0L
+            var lastAudioAt = SystemClock.elapsedRealtime()
+            while (running) {
+                val count = recorder.read(buffer, 0, buffer.size)
+                if (!running) break
+                if (count < 0) throw IOException(readError(count))
+                if (count == 0) {
+                    if (SystemClock.elapsedRealtime() - lastAudioAt >= EMPTY_READ_TIMEOUT_MS) {
+                        throw IOException("O microfone não está entregando amostras de áudio.")
+                    }
+                    Thread.sleep(10L)
+                    continue
+                }
+                lastAudioAt = SystemClock.elapsedRealtime()
+                if (lastAudioAt - lastHeartbeatAt >= HEARTBEAT_INTERVAL_MS) {
+                    lastHeartbeatAt = lastAudioAt
+                    onHeartbeat(AudioSignalLevel.rmsPercent(buffer, count))
+                }
+                if (recognizer.acceptWaveForm(buffer, count)) onFinal(recognizer.result)
+                else onPartial(recognizer.partialResult)
+            }
+        } catch (error: Exception) {
+            if (running) onError(error)
+        } finally {
+            running = false
+            stopRecorder()
+            releaseResources()
+            onStopped(this)
+        }
+    }
+
+    private fun readError(code: Int): String = when (code) {
+        AudioRecord.ERROR_DEAD_OBJECT -> "O microfone foi desconectado (AudioRecord $code)."
+        AudioRecord.ERROR_BAD_VALUE -> "O Android rejeitou o buffer de áudio (AudioRecord $code)."
+        AudioRecord.ERROR_INVALID_OPERATION -> "A leitura do microfone foi interrompida (AudioRecord $code)."
+        else -> "Falha ao ler o microfone (AudioRecord $code)."
+    }
+
+    private fun stopRecorder() {
+        runCatching {
+            if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) recorder.stop()
+        }
+    }
+
+    private fun releaseRecorder() {
+        if (recorderReleased.compareAndSet(false, true)) runCatching { recorder.release() }
+    }
+
+    private fun closeRecognizer() {
+        if (recognizerClosed.compareAndSet(false, true)) runCatching { recognizer.close() }
+    }
+
+    private fun releaseResources() {
+        stopRecorder()
+        releaseRecorder()
+        closeRecognizer()
+    }
+
+    companion object {
+        private const val BUFFER_DURATION_MS = 200
+        private const val HEARTBEAT_INTERVAL_MS = 1_000L
+        private const val EMPTY_READ_TIMEOUT_MS = 2_000L
+        private const val STOP_WAIT_MS = 2_000L
+        private const val FORCED_STOP_WAIT_MS = 1_000L
+
+        fun create(
+            recognizer: Recognizer,
+            sampleRate: Int,
+            onFinal: (String) -> Unit,
+            onPartial: (String) -> Unit,
+            onHeartbeat: (Int) -> Unit,
+            onError: (Exception) -> Unit,
+            onStopped: (RecoverableAudioCapture) -> Unit
+        ): RecoverableAudioCapture {
+            val minimumBytes = AudioRecord.getMinBufferSize(
+                sampleRate,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            )
+            if (minimumBytes <= 0) throw IOException("Não consegui reservar o buffer do microfone ($minimumBytes).")
+            val bufferSamples = maxOf(sampleRate * BUFFER_DURATION_MS / 1_000, (minimumBytes + 1) / 2)
+            val recorder = AudioRecord(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                sampleRate,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                bufferSamples * Short.SIZE_BYTES
+            )
+            if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                recorder.release()
+                throw IOException("O Android não conseguiu inicializar o microfone.")
+            }
+            return RecoverableAudioCapture(
+                recorder, recognizer, bufferSamples,
+                onFinal, onPartial, onHeartbeat, onError, onStopped
+            )
+        }
+    }
+}
+
+/** RMS meter for diagnostic metadata only; audio samples are never stored. */
+internal object AudioSignalLevel {
+    fun rmsPercent(samples: ShortArray, count: Int): Int {
+        val usable = count.coerceIn(0, samples.size)
+        if (usable == 0) return 0
+        var sumSquares = 0.0
+        for (index in 0 until usable) {
+            val value = samples[index].toDouble()
+            sumSquares += value * value
+        }
+        val rms = kotlin.math.sqrt(sumSquares / usable)
+        return (rms * 100.0 / Short.MAX_VALUE).toInt().coerceIn(0, 100)
+    }
+}
+
+/** Keeps only the last signal meter value in memory; no audio or transcript is retained here. */
+internal object AudioCaptureDiagnostics {
+    @Volatile var lastReadAtWallMs: Long = 0L
+        private set
+    @Volatile var levelPercent: Int = 0
+        private set
+
+    fun update(level: Int) {
+        levelPercent = level.coerceIn(0, 100)
+        lastReadAtWallMs = System.currentTimeMillis()
+    }
+}
+
+internal object AudioCaptureHealth {
+    fun isStale(requestedAt: Long, lastReadAt: Long, now: Long, timeoutMs: Long): Boolean {
+        val lastKnownProgress = maxOf(requestedAt, lastReadAt)
+        return lastKnownProgress > 0L && now >= lastKnownProgress && now - lastKnownProgress > timeoutMs
+    }
+}
