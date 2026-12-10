@@ -7,4 +7,139 @@
 - Confirmar que o fluxo Vosk permanece aberto por pelo menos 10 minutos, descarta conversa sem palavra de chamada, aceita palavra de chamada isolada e pedido na mesma frase, e aceita frase direta apÃ³s **Falar**. **Parar** deve liberar o microfone; ligar novamente deve retomar sem recriar o modelo.
 - Para preservar a instalaÃ§Ã£o existente, instalar o APK Preview (`br.com.iarobot.preview`) lado a lado, conceder permissÃµes e validar serviÃ§o/sono sem desinstalar a versÃ£o normal. Importar o GGUF novamente no Preview antes de medir resposta local.
 - Simular ou reproduzir erro de abertura do microfone/Vosk: confirmar que a tentativa de recuperaÃ§Ã£o espera 1, 2, 4â€¦ atÃ© 30 segundos, sem ciclos de abre/fecha por segundo, e que o atraso sÃ³ volta a 1 segundo depois de 30 segundos de captura estÃ¡vel.
-- Pausar e retomar a captura enquanto uma sessÃ£o anterior estÃ¡ encerrando; confirmar que callbacks atrasados n¶ãËh‘éì¶»§q«^u‘„Á•±¼½µÁÕÑ…‘½ÈÑ…µ‹¥´»¼™½Éµ½Ô¡¥ÃÍÑ•Í”ìÍ•´½¹™¥Éµ…ÈÅÕ”¼…±Ñ¼µ™…±…¹Ñ”‘¼½µÁÕÑ…‘½È•ÍÑ…Ù„Í•¹‘¼…ÁÑ…‘¼Á•±¼Ñ•±•™½¹”°•ÍÍ”•¹Í…¥¼»¼‘•Ñ•Éµ¥¹„„ÁÉ•¥Ï¼‘¼Y½Í¬¸4(´I•Á•Ñ¥È½´…±×¥´™…±…¹‘¼„€ÈÃŠLÌÀ´‘¼5½Ñ¼è…‰É¥È€¨©…‘½Ì¨¨‘•Á½¥Ì‘„™…±„¸I5L…¥µ„‘”€À½¹™¥Éµ„Í¥¹…°¡•…¹‘¼…¼…ÁÀì¡¥ÃÍÑ•Í”Á…É¥…°½™¥¹…°½¹™¥Éµ„É•½¹¡•¥µ•¹Ñ¼¸M”¼»µÙ•°½¹Ñ¥¹Õ…È•´€À”°Ù•É¥™¥…È„É½Ñ„›µÍ¥„°¼½¹ÑÉ½±”±½‰…°‘”ÁÉ¥Ù…¥‘…‘”‘¼µ¥É½™½¹””¼µ¥É½™½¹”Í•±•¥½¹…‘¼¹¼¹‘É½¥…¹Ñ•Ì‘”µÕ‘…È±¥µ¥…É•Ì‘”É•½¹¡•¥µ•¹Ñ¼¸4(4(ŒŒŒ%¹ÍÑ…±‡Ÿ¼”Ù…±¥‘‡Ÿ¼‘”™±Õá¼ƒŠP5½Ñ¼ÀØ°€ÈÀÈØ´ÄÈ´ÄÀ4(´¥Ñ!ÕˆÑ¥½¹ÌÉÕ¸lĞàÔÔØÀÀÄØäÑt¡¡ÑÑÁÌè¼½¥Ñ¡Õˆ¹½´½İ™Õé…ÑÑ¼½¥…}É½‰½Ğ½…Ñ¥½¹Ì½ÉÕ¹Ì¼ĞàÔÔØÀÀÄØäĞ¤Á…ÍÍ½Ô¹½ÌÑ•ÍÑ•ÌÕ¹¥Ó…É¥½Ì”µ½¹Ñ½ÔI•±•…Í””Ñ½‘…Ì…ÌÙ…É¥…¹Ñ•ÌAÉ•Ù¥•Ü¸4(´A,¥¹ÍÑ…±…‘¼½µ¼‰È¹½´¹¥…É½‰½Ğ¹ÁÉ•Ù¥•ÜÄÔİ€°Ù•ÉÏ¼€À¸Ä¸ÔÜµÁÉ•Ù¥•Ü´À¸Ä¸Ôİ€¸<AÉ•Ù¥•Ü€À¸Ä¸ÔØ€¡‰È¹½´¹¥…É½‰½Ğ¹ÁÉ•Ù¥•İµ½‘•ÍÙ½¥•€¤”½Ì‘•µ…¥ÌÁ…½Ñ•Ì½¹Ñ¥¹Õ…É…´¥¹ÍÑ…±…‘½Ì¸4(´Ñ¥Ù¥Ñä…‰É¥Ô•´€¨©ÍÕÑ…¹‘¼¨¨°I=I}U%=€™¥½Ô…Ñ¥Ù¼¹¼ÁÁ=ÁÌ”„‰µ•É„Á•Éµ…¹••Ô¥¹…Ñ¥Ù„¸4(´%ƒŠHQ…µ…½Ñ¡¤±¥‰•É½ÔI=I}U%=€ì¼µ½‘…°µ½ÍÑÉ½Ô¼Í•¹Í½È‘”ÁÉ½á¥µ¥‘…‘”‘¥ÍÁ½»µÙ•°”¼•ÍÑ¼…Ñ¥Ù¼°½¹™¥Éµ…¹‘¼ÅÕ”¼±¥ÍÑ•¹•È™½¤É•¥ÍÑÉ…‘¼¸Q…µ…½Ñ¡¤ƒŠH%É•ÍÑ…ÕÉ½Ô„…ÁÑÕÉ„¸;¼¡½ÕÙ”¥¹Ñ•É‡Ÿ¼›µÍ¥„‘”·¼½´¼Í•¹Í½È¸4(´¡…µ…‘„½´Ù½è¡Õµ…¹„…¥¹‘„»¼™½¤Ù…±¥‘…‘„¹•ÍÑ„¥¹ÍÑ…±‡Ÿ¼¸<Ñ•ÍÑ”Í¥¹Ó¥Ñ¥¼‘¼A‘•¥á½Ô¼I5L•´€À””»¼Ù•É¥™¥„„É½Ñ„…éÍÑ¥„…Ó¤¼Ñ•±•™½¹”¸4(4(4(
+- Pausar e retomar a captura enquanto uma sessÃ£o anterior estÃ¡ encerrando; confirmar que callbacks atrasados da sessÃ£o antiga nÃ£o param nem reiniciam a sessÃ£o atual.
+- Confirmar no Moto G06 o uso de RAM apÃ³s carregar Vosk e GGUF juntos, t/tokens durante geraÃ§Ã£o e temperatura apÃ³s 15 minutos de fala. O Vosk small costuma usar cerca de 300 MB em execuÃ§Ã£o, alÃ©m do arquivo de modelo.
+- Repetir o teste com tela apagada e apÃ³s alternar de app; confirmar que a notificaÃ§Ã£o permanece, o fluxo nÃ£o reinicia, uma chamada sem pedido abre a janela de 8 segundos para a frase seguinte e a resposta local aparece na notificaÃ§Ã£o. Conferir tambÃ©m despertar por luz e acelerÃ´metro. Em ConfiguraÃ§Ãµes de privacidade, validar que a captura para durante sono e inferÃªncia e volta apÃ³s resposta/despertar.
+- Fazer o primeiro teste noturno depois de desbloquear e abrir o app; ele deve iniciar o serviÃ§o de sensores enquanto a Activity estÃ¡ visÃ­vel, entrar em sono e continuar apto a acordar por luz/chacoalhÃ£o com a tela apagada.
+- Importar GGUF Qwen3.5-0.8B e Qwen3-0.6B separadamente; medir Release com a mesma pergunta. A versÃ£o 0.1.3 ativa KleidiAI, lote de prompt 128, 2 threads de geraÃ§Ã£o, 4 de prompt, janela 512 e limite de saÃ­da 48 tokens; registrar as mÃ©tricas antes/depois.
+- Registrar TTFT, tokens/s, memÃ³ria disponÃ­vel, estado tÃ©rmico e temperatura da bateria apÃ³s 1, 5, 15 minutos. Temperatura da bateria nÃ£o Ã© temperatura da CPU.
+- Testar cancelamento e reabertura do app; verificar erros de contexto e GGUF invÃ¡lido.
+- Ativar modo aviÃ£o; confirmar texto, detecÃ§Ã£o facial e voz local (se instalada), sem fallback remoto.
+- Testar permissÃµes negadas, cÃ¢mera ligada/desligada e funcionamento simultÃ¢neo.
+- Metas experimentais: reaÃ§Ã£o visual <100 ms, geraÃ§Ã£o 5â€“10 t/s, 30 FPS ou mais. NÃ£o sÃ£o mediÃ§Ãµes.
+- Interromper testes se houver alerta tÃ©rmico do aparelho, comportamento instÃ¡vel ou temperatura excessiva.
+
+## EvoluÃ§Ã£o
+1. Responder sem abrir a tela, movendo inferÃªncia/TTS para serviÃ§o somente apÃ³s medir memÃ³ria e bateria.
+2. Validar regras de sono/wake em Android 14+ e apÃ³s reinÃ­cio do aparelho.
+3. TTS Piper/Sherpa com fila de frases, interrupÃ§Ã£o e supressÃ£o de eco.
+4. Ampliar memÃ³ria SQLite com resumo da histÃ³ria, fatos editÃ¡veis e recuperaÃ§Ã£o semÃ¢ntica.
+5. Integrar uma porta de atuadores abstrata antes de escolher hardware e protocolo de servomotores.
+6. Testes 24/48/72h antes de operaÃ§Ã£o contÃ­nua.
+
+- Confirmar na barra **Humor 24h** que carinho e conversa elevam o valor e xingamentos/cutucÃµes reduzem; acima de dez incÃ´modos, conferir que o Nilo continua reconhecendo a chamada e responde rabugento. Aos quinze, deve se esconder por dez segundos e reaparecer sem parar a escuta. ApÃ³s dormir e acordar, conferir 80% feliz e zero incÃ´modos.
+- Inclinar o celular alÃ©m de aproximadamente 34Â° para os lados: o rosto deve escorregar na direÃ§Ã£o da inclinaÃ§Ã£o e emitir um gritinho curto. Ao voltar para a posiÃ§Ã£o normal, o rosto nÃ£o deve repetir a animaÃ§Ã£o atÃ© nova inclinaÃ§Ã£o.
+- Fazer carinho, cutucar um olho e acordar o Nilo; confirmar que as falas de reaÃ§Ã£o somem apÃ³s 10 segundos e que uma resposta nova nÃ£o seja apagada pelo temporizador anterior.
+- Fechar e reabrir o app durante o perÃ­odo de humor; confirmar que cada interaÃ§Ã£o expira ao completar 24 horas sem o salvamento periÃ³dico acelerar a queda.
+- Confirmar que o tamagotchi gera no mÃ¡ximo uma sujeira por ciclo de 24 horas, que a pendÃªncia continua apÃ³s fechar/reabrir o app e que limpar inicia a contagem do prÃ³ximo dia.
+- Confirmar que o estilo da resposta local fica animado com humor diÃ¡rio alto e rabugento com humor baixo, tambÃ©m quando a resposta chega pela notificaÃ§Ã£o.
+- Contar nome, cidade, trabalho, preferÃªncia ou animal de estimaÃ§Ã£o em frases explÃ­citas; apÃ³s fechar e abrir o app, pedir ao Nilo para lembrar. Confirmar que o histÃ³rico Ã© usado offline e que **Apagar histÃ³rico de conversas** remove conversas e fatos aprendidos.
+- Sem importar GGUF, ensinar â€œquando eu disser banana, responda macacoâ€; confirmar o reconhecimento verbal de aprendizado e que â€œbananaâ€ produz â€œmacacoâ€ localmente, apÃ³s reabrir o app e tambÃ©m pela chamada em segundo plano. Confirmar que **Apagar histÃ³rico de conversas** remove o bordÃ£o.
+
+## Resultado de campo â€” Preview 0.1.34 (2026-12-09)
+- GitHub Actions runs #42 (v0.1.33), #44 (v0.1.34) e #46 (v0.1.35) concluÃ­ram `:app:testDebugUnitTest`, `:app:assembleRelease` e `:app:assemblePreview` com sucesso.
+- O APK Preview v0.1.34 foi instalado no Moto G06 e o GGUF de 461 MB foi reimportado de Downloads; o pacote estÃ¡vel `br.com.iarobot` nÃ£o foi alterado.
+- GitHub Actions run #46 concluiu `:app:testDebugUnitTest`, `:app:assembleRelease` e `:app:assemblePreview` para o cÃ³digo v0.1.35. Seu Preview e seu Release compartilham o mesmo certificado estÃ¡vel; o Preview 0.1.34 instalado usa certificado temporÃ¡rio, entÃ£o requer uma reinstalaÃ§Ã£o Ãºnica. O APK 0.1.35 foi preparado, mas aguarda o desbloqueio fÃ­sico do telefone para reinstalar e reimportar o GGUF.
+- Moto G06 conectado por ADB; ABI arm64-v8a, RAM total 3.731 MB. ApÃ³s instalar o Preview e importar novamente o Qwen3-0.6B Q4_K_M, o diagnÃ³stico mostrou o modelo GGUF com 461 MB, Vosk pronto, captura ativa, 1.547 MB de RAM disponÃ­veis, bateria a 32 Â°C e estado tÃ©rmico 0.
+- Resposta local de texto para â€œDiga oi em cinco palavrasâ€: â€œOi! ğŸ±ğŸ¾â€, 6 tokens, TTFT 6.756 ms, total 7.446 ms e 7,25 tokens/s. Amostra curta; nÃ£o representa desempenho sustentado.
+- Benchmark interno repetido no aparelho: 16 tokens, TTFT 8.604 ms, total 10.494 ms e 7,94 tokens/s; exibiu uma resposta e voltou Ã  tela do robÃ´. Confirma que o GGUF responde quando acionado por texto, mas nÃ£o valida o microfone.
+- MemÃ³ria local: o bordÃ£o â€œquando eu disser banana, responda macacoâ€ continuou respondendo â€œmacacoâ€ apÃ³s encerrar e reabrir o app. Os dados sintÃ©ticos usados nesse teste foram apagados.
+- Captura no v0.1.34: apÃ³s encerrar e reabrir a Activity com GGUF jÃ¡ importado, o diagnÃ³stico mostrou Vosk pronto e `Captura ativa: true`; RAM disponÃ­vel 1.508 MB, bateria a 31 Â°C e estado tÃ©rmico 0. O Android registrou uma sessÃ£o `VOICE_RECOGNITION` nÃ£o silenciada durante o carregamento frio do Qwen, sem evento de parada atÃ© a verificaÃ§Ã£o. Isso confirma captura simultÃ¢nea ao carregamento, mas nÃ£o substitui o teste acÃºstico da palavra de chamada.
+- Captura com tela apagada no Preview 0.1.34: mantive o telefone com a tela desligada por 10 segundos; o Android continuou registrando a mesma sessÃ£o `VOICE_RECOGNITION` nÃ£o silenciada, sem evento de parada. Teste curto de continuidade; ainda nÃ£o valida chamada falada com tela apagada.
+- **Pendente no Moto:** chamada acÃºstica real da palavra de ativaÃ§Ã£o; chamadas com tela apagada; recuperaÃ§Ã£o apÃ³s erro real do microfone; teste prolongado de bateria e temperatura; movimentos e sono por sensores; ciclo de 24 horas do tamagotchi e TTS. O teste atual confirmou captura Vosk e inferÃªncia por texto, mas nÃ£o substitui uma fala ao microfone.
+- Como o certificado do Preview antigo nÃ£o estÃ¡ disponÃ­vel, a versÃ£o corrigida foi instalada como pacote paralelo `br.com.iarobot.previewcurrent`; o Preview anterior e o pacote estÃ¡vel `br.com.iarobot` permaneceram instalados. O GGUF foi importado novamente na cÃ³pia paralela.
+
+## PrÃ³xima validaÃ§Ã£o â€” Preview 0.1.36
+- A chamada â€œconta uma piadaâ€ deve receber uma fala offline imediata, mesmo enquanto o GGUF ainda estÃ¡ carregando. O catÃ¡logo de respostas curtas evita que a primeira interaÃ§Ã£o de brincadeira pareÃ§a travada.
+- Para perguntas que exigem o GGUF, o app deve mostrar que ouviu e guardou o pedido, responder quando o carregamento terminar e continuar reutilizando o modelo jÃ¡ carregado nas mensagens seguintes.
+- No Preview 0.1.42, o telefone desbloqueado carregou o GGUF e respondeu ao benchmark de texto. A chamada acÃºstica continua pendente atÃ© uma pessoa dizer a frase perto do microfone.
+
+## Preview paralelo para migraÃ§Ã£o segura
+- O build `previewSafe` usa o pacote `br.com.iarobot.previewsafe`, permitindo instalar uma cÃ³pia de teste ao lado do Preview legado e do app estÃ¡vel sem desinstalar nem apagar os dados existentes.
+- A cÃ³pia nova comeÃ§a com memÃ³ria e configuraÃ§Ãµes prÃ³prias; ela nÃ£o consegue ler o banco privado do Preview legado. Manter o app antigo instalado preserva o histÃ³rico enquanto a cÃ³pia nova Ã© testada.
+- Usar esse pacote em aparelhos que ainda tenham o Preview com assinatura antiga. O build `preview` continua reservado a instalaÃ§Ãµes atualizÃ¡veis com a assinatura estÃ¡vel atual.
+
+## MemÃ³ria de histÃ³rias â€” Preview 0.1.37
+- O diÃ¡rio offline agora guarda atÃ© 1.000 conversas, com mensagens de atÃ© 2.000 caracteres, e procura detalhes entre as 500 conversas mais recentes.
+- Ao recuperar uma histÃ³ria longa, o trecho incluÃ­do no prompt Ã© centrado nas palavras relacionadas Ã  pergunta. Isso mantÃ©m o prompt leve sem descartar os detalhes posteriores ao comeÃ§o da histÃ³ria.
+- Contar uma lembranÃ§a com o detalhe importante no fim, fechar/reabrir o app e perguntar sobre esse detalhe. Confirmar resposta baseada na lembranÃ§a e remoÃ§Ã£o total pelo comando de apagar histÃ³rico.
+
+## Respostas instantÃ¢neas â€” Preview 0.1.38
+- Pedidos de piada usam o catÃ¡logo offline mesmo depois que o GGUF estÃ¡ pronto; confirmar que nÃ£o aparece o estado â€œPensando localmenteâ€.
+
+## Captura contÃ­nua durante geraÃ§Ã£o â€” Preview 0.1.39
+- A captura Vosk permanece ativa durante a inferÃªncia em primeiro plano e em segundo plano; a cÃ¢mera continua desligada durante a geraÃ§Ã£o.
+- Dizer uma segunda chamada enquanto Nilo responde deve deixar uma pergunta na fila e atendÃª-la apÃ³s terminar a fala atual, sem reiniciar o microfone a cada token ou a cada resposta.
+- Conferir chamadas enquanto o app estÃ¡ visÃ­vel e com a tela apagada, alÃ©m de confirmar que sono e **Parar** ainda liberam a captura.
+
+## Assinatura para atualizaÃ§Ãµes
+- Os logs dos builds GitHub Actions #46, #50 e #51 mostram os campos da chave de assinatura vazios. O fallback de debug assina cada APK com uma chave temporÃ¡ria do runner; uma instalaÃ§Ã£o de outro build pode ser recusada pelo Android.
+- Antes de guardar novos dados no pacote `br.com.iarobot.previewsafe`, configurar os quatro secrets `IA_ROBOT_RELEASE_KEYSTORE_BASE64`, `IA_ROBOT_RELEASE_STORE_PASSWORD`, `IA_ROBOT_RELEASE_KEY_ALIAS` e `IA_ROBOT_RELEASE_KEY_PASSWORD` com uma chave permanente. NÃ£o registrar nem imprimir os valores nos logs.
+
+## OtimizaÃ§Ã£o ARM â€” Preview 0.1.40
+- O `/proc/cpuinfo` do Moto G06 mostra `asimddp` e `asimdhp` nos oito nÃºcleos (seis Cortex-A55 e dois Cortex-A75). O build para este aparelho fixa `armv8.2-a+dotprod+fp16`, mantendo CPU e GPU desligada; verificar com benchmark apÃ³s instalar.
+- A chamada Kotlin agora encaminha explicitamente o limite de uma ou duas threads ao JNI. A geraÃ§Ã£o usa duas threads no app, o prompt usa quatro, o contexto permanece em 512 tokens e a saÃ­da em no mÃ¡ximo 48 tokens.
+- Repetir o benchmark no Preview 0.1.40 carregando o mesmo GGUF e comparar TTFT, tokens/segundo, temperatura e RAM com os nÃºmeros anteriores. Se aparecer `SIGILL` em outro aparelho ARM64, o APK foi compilado especificamente para as extensÃµes do G06 e nÃ£o deve ser usado nesse aparelho.
+
+## ExpressÃ£o apÃ³s irritaÃ§Ã£o â€” Preview 0.1.41
+- A face vermelha deve durar apenas os 10 segundos da reaÃ§Ã£o curta. Humor diÃ¡rio baixo continua visÃ­vel na barra e no jeito de responder, mas nÃ£o deixa a expressÃ£o zangada presa Ã  tela.
+- Com escuta ativa, confirmar que a face volta a mostrar que estÃ¡ ouvindo quando os 10 segundos acabam, mesmo se o humor diÃ¡rio permanecer baixo.
+
+## InstalaÃ§Ã£o paralela â€” Preview 0.1.42
+- `previewCurrent` usa `br.com.iarobot.previewcurrent` para testar a correÃ§Ã£o sem atualizar nem remover uma cÃ³pia assinada com outra chave.
+- O pacote paralelo tem memÃ³ria e modelo privados; importar novamente o GGUF antes de validar inferÃªncia. O Preview original e seus dados ficam instalados.
+- ValidaÃ§Ã£o fÃ­sica em Moto G06: pacote 0.1.42 instalado sem remover `br.com.iarobot.previewsafe`; modelo Qwen3 0.6B importado e reconhecido com 461 MB; Vosk pronto e captura ativa.
+- Benchmark no aparelho: 20 tokens, TTFT 3.622 ms, total 5.235 ms, 11,78 tokens/s; RAM disponÃ­vel 1.274 MB depois do benchmark, bateria 28 Â°C e estado tÃ©rmico 0. A amostra Ã© curta e nÃ£o compara perguntas idÃªnticas ao benchmark anterior.
+- Teste facial: 12 cutucÃµes deixaram a barra diÃ¡ria em 0% e a face vermelha durante a reaÃ§Ã£o; depois de 12 segundos voltou para â€œEscutandoâ€. No 15Âº incÃ´modo, escondeu a face por 10 segundos e voltou Ã  escuta.
+- Ainda falta a chamada acÃºstica feita por uma pessoa perto do telefone; o teste de texto acima nÃ£o valida reconhecimento real da palavra de chamada.
+
+## ExpressÃ£o facial e escuta direta temporÃ¡ria â€” Preview 0.1.46
+- A face agora recebe uma expressÃ£o explÃ­cita a cada ciclo: pensando, falando, emoÃ§Ã£o de curta duraÃ§Ã£o, ouvindo ou animaÃ§Ã£o de espera. Uma expressÃ£o antiga nÃ£o fica na tela por falta de uma atribuiÃ§Ã£o posterior.
+- A reaÃ§Ã£o emocional tem prioridade sobre a animaÃ§Ã£o de fala durante os 10 segundos, entÃ£o um olho cutucado continua vermelho enquanto Nilo reclama.
+- O modo manual â€œFalarâ€ dura oito segundos apÃ³s o microfone ficar pronto; sem fala reconhecida, retorna Ã  escuta contÃ­nua que exige a palavra â€œNiloâ€.
+- Humor diÃ¡rio â€œBravoâ€ continua na barra de 24 horas, mas nÃ£o prende os olhos na expressÃ£o vermelha. Depois que a reaÃ§Ã£o temporÃ¡ria acaba, confirmar que a face retorna ao estado â€œEscutandoâ€.
+- Instalar o APK `previewFaceReset` como pacote separado (`br.com.iarobot.previewfacereset`); ele mantÃ©m intactos o pacote estÃ¡vel e os outros Previews, com memÃ³ria/modelo prÃ³prios.
+
+## Dois modos e indicador circular â€” Preview 0.1.48â€“0.1.49
+- CI #73 passou nos testes unitÃ¡rios e montou os APKs Release e Preview, inclusive `previewModes`.
+- Instalado `br.com.iarobot.previewmodes` no Moto G06 por ADB sem remover os Previews anteriores. A atualizaÃ§Ã£o de `previewFaceReset` falhou por assinatura diferente, entÃ£o seus dados foram preservados.
+- O donut pequeno apareceu no canto superior esquerdo. Toque nele abriu um modal com emoÃ§Ã£o, humor de 24 horas, incÃ´modos, sono, escuta e disponibilidade do sensor de proximidade.
+- ADB identificou acelerÃ´metro, luz e proximidade (`sip3510_ps`). Este Ãºltimo detecta aproximaÃ§Ã£o muito perto do telefone, nÃ£o presenÃ§a no cÃ´modo.
+- Troca IA â†’ Tamagotchi ocultou Falar, Texto, Parar e Modelo; `RECORD_AUDIO` deixou de estar em execuÃ§Ã£o. Troca Tamagotchi â†’ IA restaurou os controles e `RECORD_AUDIO` voltou a executar.
+- Com a cÃ¢mera e a escuta ativas durante a vigÃ­lia temporÃ¡ria, o aparelho voltou automaticamente ao sono noturno. `appops` deixou de mostrar CAMERA e RECORD_AUDIO em execuÃ§Ã£o; a tela mostrou os olhos fechados e centrados, sem acompanhamento de rosto.
+- O Preview 0.1.49 impede tom e mensagens de vigÃ­lia ao trocar de modo durante o sono, e evita carregar GGUF enquanto dorme. A verificaÃ§Ã£o de duas chamadas acÃºsticas seguidas ainda estÃ¡ pendente.
+
+## Retomada da escuta apÃ³s interrupÃ§Ã£o da fala â€” Preview 0.1.51
+- A fala local agora trata os callbacks de conclusÃ£o, erro e interrupÃ§Ã£o do Android TTS. Cada resposta recebe um identificador prÃ³prio para que um callback atrasado nÃ£o reative a escuta no meio de outra fala.
+- Confirmar no Moto G06 que uma fala interrompida manualmente e uma fala substituÃ­da por outra liberam o Vosk e permitem a chamada seguinte.
+- CompilaÃ§Ã£o e teste acÃºstico da chamada aguardam validaÃ§Ã£o deste Preview.
+
+## DiagnÃ³stico do caminho de Ã¡udio â€” Preview 0.1.52
+- O modal Dados compara a flag de captura do serviÃ§o com as sessÃµes de gravaÃ§Ã£o que o Android reporta, indica silenciamento pelo sistema e informa a idade da Ãºltima hipÃ³tese parcial e final.
+- Esses dados sÃ£o mantidos apenas na Activity durante a sessÃ£o; nenhum Ã¡udio Ã© armazenado.
+- Usar esse quadro para separar captura ausente/silenciada de fala nÃ£o reconhecida.
+- No Moto G06, uma leitura anterior mostrou Vosk pronto, captura ativa e uma gravaÃ§Ã£o `VOICE_RECOGNITION` nÃ£o silenciada; como ninguÃ©m falou naquele momento, hipÃ³tese parcial e frase completa permaneceram vazias. Isso confirma a sessÃ£o aberta, mas nÃ£o que a voz chegou ao reconhecedor.
+- Na inspeÃ§Ã£o seguinte, Ã s 01:52 locais, a tela mostrou `Dormindo`; o AppOps registrou que a sessÃ£o `RECORD_AUDIO` havia terminado cerca de seis minutos antes. NÃ£o usar esse estado para avaliar a chamada: acordar pelo botÃ£o **Falar**, pela luz ou pelo acelerÃ´metro antes do teste acÃºstico.
+
+## Captura recuperÃ¡vel e medidor de sinal â€” Preview 0.1.53
+- A captura usa `AudioRecord` diretamente para reconhecer leituras negativas/sem amostras, encaminhar o erro ao serviÃ§o e permitir recuperaÃ§Ã£o com espera progressiva, sem depender de uma exceÃ§Ã£o nÃ£o tratada no leitor do SDK.
+- Um watchdog confere o avanÃ§o da leitura a cada cinco segundos e reinicia uma sessÃ£o sem progresso por oito segundos; a espera progressiva sÃ³ volta ao inÃ­cio depois de 30 segundos estÃ¡veis.
+- **Dados** mostra a idade da Ãºltima leitura e o nÃ­vel RMS aproximado. Apenas horÃ¡rio e nÃ­vel ficam em memÃ³ria; o buffer PCM nÃ£o Ã© salvo nem enviado.
+- Validar no Moto: silÃªncio contÃ­nuo por 10 minutos sem reinÃ­cios, nÃ­vel que muda ao falar, chamada acÃºstica, erro real do microfone seguido de retomada e liberaÃ§Ã£o da captura durante sono.
+- Repetir benchmark e conferir consumo de CPU/temperatura apÃ³s 15 minutos; a inferÃªncia Vosk continua usando buffers PCM de 200 ms.
+
+## Proximidade no Tamagotchi â€” Preview 0.1.57
+- O APK usa o pacote separado `br.com.iarobot.preview157` porque o Preview anterior foi assinado por outra chave; instalar lado a lado preserva todos os dados existentes. Este pacote inicia sem GGUF importado e com suas prÃ³prias preferÃªncias.
+- O Moto G06 anuncia o sensor `sip3510_ps`; o app sÃ³ o registra quando a Activity estÃ¡ visÃ­vel, o modo Tamagotchi estÃ¡ ativo e Nilo estÃ¡ acordado.
+- Manter o sensor coberto por 650 ms em luz acima de 2 lux deve produzir um tom e reaÃ§Ã£o carinhosa; afastar e repetir antes de 15 segundos nÃ£o deve gerar outra reaÃ§Ã£o. Luz baixa, sono, modo IA e saÃ­da da tela devem cancelar o gesto.
+- O diagnÃ³stico de voz do Preview 0.1.56 no aparelho mostrou Vosk pronto, `AudioRecord` ativo e nÃ£o silenciado pelo Android, leitura recente, mas RMS 0% e nenhuma hipÃ³tese enquanto nÃ£o havia fala humana presente. Uma frase sintÃ©tica emitida pelo computador tambÃ©m nÃ£o formou hipÃ³tese; sem confirmar que o alto-falante do computador estava sendo captado pelo telefone, esse ensaio nÃ£o determina a precisÃ£o do Vosk.
+- Repetir com alguÃ©m falando a 20â€“30 cm do Moto: abrir **Dados** depois da fala. RMS acima de 0 confirma sinal chegando ao app; hipÃ³tese parcial/final confirma reconhecimento. Se o nÃ­vel continuar em 0%, verificar a rota fÃ­sica, o controle global de privacidade do microfone e o microfone selecionado no Android antes de mudar limiares de reconhecimento.
+
+### InstalaÃ§Ã£o e validaÃ§Ã£o de fluxo â€” Moto G06, 2026-12-10
+- GitHub Actions run [48556001694](https://github.com/wfuzatto/ia_robot/actions/runs/48556001694) passou nos testes unitÃ¡rios e montou Release e todas as variantes Preview.
+- APK instalado como `br.com.iarobot.preview157`, versÃ£o `0.1.57-preview-0.1.57`. O Preview 0.1.56 (`br.com.iarobot.previewmodesvoice`) e os demais pacotes continuaram instalados.
+- A Activity abriu em **Escutando**, `RECORD_AUDIO` ficou ativo no AppOps e a cÃ¢mera permaneceu inativa.
+- IA â†’ Tamagotchi liberou `RECORD_AUDIO`; o modal mostrou o sensor de proximidade disponÃ­vel e o gesto ativo, confirmando que o listener foi registrado. Tamagotchi â†’ IA restaurou a captura. NÃ£o houve interaÃ§Ã£o fÃ­sica de mÃ£o com o sensor.
+- A chamada com voz humana ainda nÃ£o foi validada nesta instalaÃ§Ã£o. O teste sintÃ©tico do PC deixou o RMS em 0% e nÃ£o verifica a rota acÃºstica atÃ© o telefone.
+
+
