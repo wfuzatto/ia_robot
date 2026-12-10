@@ -46,13 +46,13 @@
 - Memória local: o bordão “quando eu disser banana, responda macaco” continuou respondendo “macaco” após encerrar e reabrir o app. Os dados sintéticos usados nesse teste foram apagados.
 - Captura no v0.1.34: após encerrar e reabrir a Activity com GGUF já importado, o diagnóstico mostrou Vosk pronto e `Captura ativa: true`; RAM disponível 1.508 MB, bateria a 31 °C e estado térmico 0. O Android registrou uma sessão `VOICE_RECOGNITION` não silenciada durante o carregamento frio do Qwen, sem evento de parada até a verificação. Isso confirma captura simultânea ao carregamento, mas não substitui o teste acústico da palavra de chamada.
 - Captura com tela apagada no Preview 0.1.34: mantive o telefone com a tela desligada por 10 segundos; o Android continuou registrando a mesma sessão `VOICE_RECOGNITION` não silenciada, sem evento de parada. Teste curto de continuidade; ainda não valida chamada falada com tela apagada.
-- **Pendente no Moto:** o usuário relatou que, ao dizer a frase de chamada, o app continuou mostrando que o cérebro estava carregando e não respondeu. Repetir com o modelo já carregado e registrar transcrição/status após a fala; chamadas com a tela apagada; recuperação após erro real do microfone; teste prolongado de bateria e temperatura; movimentos e sono por sensores; ciclo de 24 horas do tamagotchi; TTS no aparelho. Áudio sintético emitido pelo computador não chegou de forma verificável ao microfone do celular.
-- O pacote Preview anterior precisou ser substituído por diferença de assinatura; o GGUF foi reimportado e o pacote estável `br.com.iarobot` permaneceu intacto.
+- **Pendente no Moto:** chamada acústica real da palavra de ativação; chamadas com tela apagada; recuperação após erro real do microfone; teste prolongado de bateria e temperatura; movimentos e sono por sensores; ciclo de 24 horas do tamagotchi e TTS. O teste atual confirmou captura Vosk e inferência por texto, mas não substitui uma fala ao microfone.
+- Como o certificado do Preview antigo não está disponível, a versão corrigida foi instalada como pacote paralelo `br.com.iarobot.previewcurrent`; o Preview anterior e o pacote estável `br.com.iarobot` permaneceram instalados. O GGUF foi importado novamente na cópia paralela.
 
 ## Próxima validação — Preview 0.1.36
 - A chamada “conta uma piada” deve receber uma fala offline imediata, mesmo enquanto o GGUF ainda está carregando. O catálogo de respostas curtas evita que a primeira interação de brincadeira pareça travada.
 - Para perguntas que exigem o GGUF, o app deve mostrar que ouviu e guardou o pedido, responder quando o carregamento terminar e continuar reutilizando o modelo já carregado nas mensagens seguintes.
-- Repetir o teste com o Moto desbloqueado e registrar se a fila é drenada após o carregamento. O teste acústico continua pendente até o telefone estar acessível.
+- No Preview 0.1.42, o telefone desbloqueado carregou o GGUF e respondeu ao benchmark de texto. A chamada acústica continua pendente até uma pessoa dizer a frase perto do microfone.
 
 ## Preview paralelo para migração segura
 - O build `previewSafe` usa o pacote `br.com.iarobot.previewsafe`, permitindo instalar uma cópia de teste ao lado do Preview legado e do app estável sem desinstalar nem apagar os dados existentes.

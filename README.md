@@ -39,8 +39,8 @@ Protótipo v0.1.33 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em rob�
 - Diagnóstico e testes unitários iniciais.
 
 ## Limitações / próximos passos
-- O GGUF Qwen3-0.6B Q4_K_M gerou texto offline. O Release registrou 8,84 tokens/s numa execução do Moto G06; é uma amostra curta, não garantia de velocidade constante. A configuração usa KleidiAI arm64, lote do prompt 128, duas threads de geração, quatro threads de prompt, janela 512 e limite de 48 tokens.
-- O teste prolongado ainda precisa confirmar palavra de chamada com a tela apagada, descarte de conversa alheia, ruído ambiente, consumo de bateria e disputa de CPU/RAM com o GGUF. O serviço pausa o `AudioRecord` durante a geração e segura a CPU apenas enquanto calcula a resposta.
+- O GGUF Qwen3-0.6B Q4_K_M gerou texto offline. No Preview 0.1.42 do Moto G06, uma amostra de 20 tokens registrou TTFT de 3,622 s e 11,78 tokens/s, com 1.274 MB de RAM livre, bateria a 28 °C e estado térmico 0. A configuração usa KleidiAI arm64 e instruções ARMv8.2-A dotprod/FP16 confirmadas no G06, lote do prompt 128, duas threads de geração, quatro threads de prompt, contexto 512 e limite de 48 tokens. A amostra curta não garante velocidade constante.
+- O teste prolongado ainda precisa confirmar palavra de chamada com a tela apagada, descarte de conversa alheia, ruído ambiente, consumo de bateria e disputa de CPU/RAM com o GGUF. A captura continua durante a inferência e pausa para TTS e sono; a câmera fica desligada enquanto o GGUF gera tokens.
 - A voz de saída usa a voz local instalada no Android apenas com a tela ativa. A voz inspirada no TARS foi adiada para medir custo de CPU, memória e bateria antes de escolher um sintetizador.
 - O aprendizado automático é intencionalmente conservador: só guarda fatos quando reconhece frases explícitas em português, por regras locais. Ainda não resume histórias longas, aprende fatos implícitos nem altera o próprio modelo; emoções e rotina de tamagotchi são regras leves.
 - Contexto e formato de prompt são específicos dos Qwen de texto; outros GGUFs não são garantidos. Não usar VLM ou projector.
