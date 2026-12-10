@@ -232,9 +232,12 @@ class MainActivity : ComponentActivity() {
             val intent=received ?: return
             when(intent.action) {
                 VoiceForegroundService.ACTION_READY -> if(voiceEnabled && resumed && (!busy || allowVoiceWhileLoading) && !sleeping) {
-                    listening=true; face.expression=Expression.LISTENING
+                    val microphoneSilenced=prefs.getBoolean(VoiceForegroundService.KEY_MICROPHONE_SILENCED,false)
+                    listening=!microphoneSilenced
+                    face.expression=if(microphoneSilenced) Expression.NORMAL else Expression.LISTENING
                     if(directListenWindow.isOpen(SystemClock.uptimeMillis())) scheduleDirectListenTimeout()
                     status.text=when {
+                        microphoneSilenced -> "Microfone silenciado pelo Android · aguardando liberação"
                         directListenWindow.isOpen(SystemClock.uptimeMillis()) -> "Fale agora"
                         allowVoiceWhileLoading -> "Carregando cérebro · pode me chamar"
                         else -> "Escutando — diga Ei, "+prefs.getString("name","Nilo")
@@ -285,6 +288,21 @@ class MainActivity : ComponentActivity() {
                 VoiceForegroundService.ACTION_ERROR -> {
                     listening=false; face.expression=Expression.NORMAL
                     status.text=intent.getStringExtra(VoiceForegroundService.EXTRA_MESSAGE).orEmpty()
+                }
+                VoiceForegroundService.ACTION_MICROPHONE_STATE -> {
+                    val silenced=intent.getBooleanExtra(VoiceForegroundService.EXTRA_MICROPHONE_SILENCED,false)
+                    val active=intent.getBooleanExtra(VoiceForegroundService.EXTRA_MICROPHONE_ACTIVE,false)
+                    if(voiceEnabled && resumed && mode==CompanionMode.IA && !sleeping) {
+                        if(silenced && active) {
+                            listening=false
+                            face.expression=Expression.NORMAL
+                            status.text="Microfone silenciado pelo Android · aguardando liberação"
+                        } else if(active && !busy && !speaking) {
+                            listening=true
+                            face.expression=Expression.LISTENING
+                            restoreVoiceStandbyStatus()
+                        }
+                    }
                 }
                 VoiceForegroundService.ACTION_STOPPED -> if(!voiceEnabled) {
                     listening=false
@@ -692,7 +710,8 @@ class MainActivity : ComponentActivity() {
         val now=SystemClock.uptimeMillis()
         status.text=VoiceStandbyStatus.text(
             prefs.getString("name","Nilo").orEmpty(), mode, sleeping, voiceEnabled, listening,
-            directListenWindow.isOpen(now), directListenWindow.remainingMs(now)
+            directListenWindow.isOpen(now), directListenWindow.remainingMs(now),
+            prefs.getBoolean(VoiceForegroundService.KEY_MICROPHONE_SILENCED,false)
         )
     }
     private fun showTemporaryVoiceStatus(message:String, durationMs:Long=1_800L) {
@@ -1034,7 +1053,7 @@ class MainActivity : ComponentActivity() {
         val audioLevel=AudioCaptureDiagnostics.levelPercent
         val recentAudioPeak=AudioCaptureDiagnostics.recentPeakPercent()
         val audioHeartbeat=if(audioHeartbeatAt<=0L) "nunca" else String.format(Locale.US,"há %d s · nível %.2f%% · pico nos últimos 5 s %.2f%%",((System.currentTimeMillis()-audioHeartbeatAt).coerceAtLeast(0L)/1000),audioLevel,recentAudioPeak)
-        val details="ABI: "+Build.SUPPORTED_ABIS.joinToString()+ "\nRAM disponível: "+info.availMem/1048576+" MB\nRAM total: "+info.totalMem/1048576+" MB\nModelo: "+modelFile.length()/1048576+" MB\nVoz: "+voiceMode+"\nModelo de voz pronto: "+prefs.getBoolean("voiceModelLoaded",false)+"\nCaptura do serviço: "+prefs.getBoolean("voiceCapturing",false)+"\nGravações vistas pelo Android: "+recordingState+"\nÚltima leitura do microfone: "+audioHeartbeat+"\nÚltima hipótese parcial: "+lastVoicePartial+" ("+elapsedSince(lastVoicePartialAt)+")\nÚltima frase completa: "+lastVoiceFinal+" ("+elapsedSince(lastVoiceFinalAt)+")\nTemperatura bateria: "+temp+" °C\nEstado térmico Android: "+thermal+"\nVoz TTS local: "+ttsReady+"\n"+lastMetrics
+        val details="ABI: "+Build.SUPPORTED_ABIS.joinToString()+ "\nRAM disponível: "+info.availMem/1048576+" MB\nRAM total: "+info.totalMem/1048576+" MB\nModelo: "+modelFile.length()/1048576+" MB\nVoz: "+voiceMode+"\nModelo de voz pronto: "+prefs.getBoolean("voiceModelLoaded",false)+"\nCaptura do serviço: "+prefs.getBoolean("voiceCapturing",false)+"\nMicrofone silenciado: "+prefs.getBoolean(VoiceForegroundService.KEY_MICROPHONE_SILENCED,false)+"\nGravações vistas pelo Android: "+recordingState+"\nÚltima leitura do microfone: "+audioHeartbeat+"\nÚltima hipótese parcial: "+lastVoicePartial+" ("+elapsedSince(lastVoicePartialAt)+")\nÚltima frase completa: "+lastVoiceFinal+" ("+elapsedSince(lastVoiceFinalAt)+")\nTemperatura bateria: "+temp+" °C\nEstado térmico Android: "+thermal+"\nVoz TTS local: "+ttsReady+"\n"+lastMetrics
         AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(details)
             .setNeutralButton("Benchmark"){_,_->ask("Diga em duas frases o que é um robô de companhia.")}.setPositiveButton("Fechar",null).show()
     }
@@ -1052,6 +1071,7 @@ class MainActivity : ComponentActivity() {
             val filter=android.content.IntentFilter().apply {
                 addAction(VoiceForegroundService.ACTION_READY); addAction(VoiceForegroundService.ACTION_TEXT); addAction(VoiceForegroundService.ACTION_PARTIAL)
                 addAction(VoiceForegroundService.ACTION_ERROR); addAction(VoiceForegroundService.ACTION_STOPPED)
+                addAction(VoiceForegroundService.ACTION_MICROPHONE_STATE)
                 addAction(VoiceForegroundService.ACTION_BACKGROUND_ANSWER)
                 addAction(VoiceForegroundService.ACTION_SENSOR_WAKE)
             }

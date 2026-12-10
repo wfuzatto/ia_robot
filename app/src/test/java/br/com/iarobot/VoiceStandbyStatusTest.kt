@@ -28,4 +28,11 @@ class VoiceStandbyStatusTest {
             VoiceStandbyStatus.text("Nilo", CompanionMode.TAMAGOTCHI, false, false, false, false, 0L)
         )
     }
+
+    @Test fun androidSilencingIsVisibleInsteadOfClaimingToListen() {
+        assertEquals(
+            "Microfone silenciado pelo Android",
+            VoiceStandbyStatus.text("Nilo", CompanionMode.IA, false, true, false, false, 0L, true)
+        )
+    }
 }

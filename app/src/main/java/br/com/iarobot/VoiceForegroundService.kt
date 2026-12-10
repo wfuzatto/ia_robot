@@ -11,6 +11,8 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.AudioManager
+import android.media.AudioRecordingConfiguration
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -46,6 +48,14 @@ class VoiceForegroundService : Service() {
     private val inferenceBusy = AtomicBoolean(false)
     private var stopped = false
     private val handler = Handler(Looper.getMainLooper())
+    private val audioManager by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
+    private var audioRecordingCallbackRegistered = false
+    private var lastMicSilencedState: Boolean? = null
+    private val audioRecordingCallback = object : AudioManager.AudioRecordingCallback() {
+        override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
+            updateMicrophoneSilencedState(configs)
+        }
+    }
     private val captureRetryBackoff = VoiceRetryBackoff()
     private val captureRetry = Runnable {
         if (!paused && !sleeping && !stopped && hasMicrophonePermission()) resumeVoiceCapture()
@@ -110,6 +120,7 @@ class VoiceForegroundService : Service() {
         hasLightSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT) != null
         sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sensorManager.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_NORMAL) }
         sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensorManager.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        registerAudioRecordingCallback()
         handler.post(sleepTicker)
         handler.postDelayed(captureWatchdog, CAPTURE_WATCHDOG_INTERVAL_MS)
     }
@@ -180,6 +191,7 @@ class VoiceForegroundService : Service() {
                         val prefs = getSharedPreferences("robot", MODE_PRIVATE)
                         prefs.edit().putBoolean("voiceModelLoaded", true).putBoolean("voiceCapturing", !paused).apply()
                         if (!paused) showListeningNotification(prefs)
+                        refreshMicrophoneSilencedState()
                         broadcast(ACTION_READY)
                     }
                     override fun onText(text: String) {
@@ -225,6 +237,7 @@ class VoiceForegroundService : Service() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         sensorManager.unregisterListener(sensorListener)
+        unregisterAudioRecordingCallback()
         stopVoice()
         super.onDestroy()
     }
@@ -280,6 +293,53 @@ class VoiceForegroundService : Service() {
         val intent = Intent(action).setPackage(packageName)
         if (message != null) intent.putExtra(EXTRA_MESSAGE, message)
         sendBroadcast(intent)
+    }
+
+    private fun registerAudioRecordingCallback() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || audioRecordingCallbackRegistered) return
+        runCatching {
+            audioManager.registerAudioRecordingCallback(audioRecordingCallback, handler)
+            audioRecordingCallbackRegistered = true
+        }
+    }
+
+    private fun unregisterAudioRecordingCallback() {
+        if (!audioRecordingCallbackRegistered) return
+        runCatching { audioManager.unregisterAudioRecordingCallback(audioRecordingCallback) }
+        audioRecordingCallbackRegistered = false
+    }
+
+    private fun refreshMicrophoneSilencedState() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        runCatching {
+            val configs = audioManager.activeRecordingConfigurations
+            val sessionId = voice?.audioSessionId
+            val ownRecording = sessionId?.let { id -> configs.firstOrNull { it.clientAudioSessionId == id } }
+            if (ownRecording == null) publishMicrophoneSilenced(false)
+            else publishMicrophoneSilenced(ownRecording.isClientSilenced)
+        }
+    }
+
+    private fun updateMicrophoneSilencedState(configs: List<AudioRecordingConfiguration>) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        val sessionId = voice?.audioSessionId ?: return
+        val ownRecording = configs.firstOrNull { it.clientAudioSessionId == sessionId } ?: return
+        publishMicrophoneSilenced(ownRecording.isClientSilenced)
+    }
+
+    private fun publishMicrophoneSilenced(silenced: Boolean, force: Boolean = false) {
+        if (!force && lastMicSilencedState == silenced) return
+        lastMicSilencedState = silenced
+        getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean(KEY_MICROPHONE_SILENCED, silenced).apply()
+        val intent = Intent(ACTION_MICROPHONE_STATE).setPackage(packageName)
+            .putExtra(EXTRA_MICROPHONE_SILENCED, silenced)
+            .putExtra(EXTRA_MICROPHONE_ACTIVE, voice?.isCapturing == true)
+        sendBroadcast(intent)
+        if (silenced && !isAppVisible()) {
+            updateNotification("Microfone silenciado pelo Android · aguardando liberação")
+        } else if (!silenced && !paused && !sleeping && !stopped && !isAppVisible()) {
+            showListeningNotification(getSharedPreferences("robot", MODE_PRIVATE))
+        }
     }
 
     private fun isAppVisible() = getSharedPreferences("robot", MODE_PRIVATE).getBoolean(KEY_APP_VISIBLE, false)
@@ -665,6 +725,7 @@ class VoiceForegroundService : Service() {
         if (inferenceBusy.get()) runCatching { LocalBrainRuntime.brain.cancel() }
         voice?.close()
         voice = null
+        publishMicrophoneSilenced(false)
         getSharedPreferences("robot", MODE_PRIVATE).edit().putBoolean("voiceCapturing", false).apply()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
         else {
@@ -686,14 +747,18 @@ class VoiceForegroundService : Service() {
         const val ACTION_TEXT = "br.com.iarobot.voice.TEXT"
         const val ACTION_PARTIAL = "br.com.iarobot.voice.PARTIAL"
         const val ACTION_ERROR = "br.com.iarobot.voice.ERROR"
+        const val ACTION_MICROPHONE_STATE = "br.com.iarobot.voice.MICROPHONE_STATE"
         const val ACTION_STOPPED = "br.com.iarobot.voice.STOPPED"
         const val ACTION_BACKGROUND_ANSWER = "br.com.iarobot.voice.BACKGROUND_ANSWER"
         const val ACTION_SENSOR_WAKE = "br.com.iarobot.voice.SENSOR_WAKE"
         const val EXTRA_MESSAGE = "message"
+        const val EXTRA_MICROPHONE_SILENCED = "microphoneSilenced"
+        const val EXTRA_MICROPHONE_ACTIVE = "microphoneActive"
         const val KEY_APP_VISIBLE = "voiceAppVisible"
         const val KEY_PENDING_COMMAND = "voicePendingCommand"
         const val KEY_PENDING_ANSWER = "voicePendingAnswer"
         const val KEY_INFERENCE_BUSY = "voiceInferenceBusy"
+        const val KEY_MICROPHONE_SILENCED = "voiceMicSilenced"
         private const val CHANNEL_ID = "voice_service"
         private const val NOTIFICATION_ID = 1401
         private const val CAPTURE_STABLE_RESET_MS = 30_000L

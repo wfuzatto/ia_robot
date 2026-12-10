@@ -26,6 +26,7 @@ internal class RecoverableAudioCapture private constructor(
 
     val isActive: Boolean get() = running && worker?.isAlive == true
     val isAlive: Boolean get() = worker?.isAlive == true
+    val audioSessionId: Int get() = recorder.audioSessionId
 
     fun start(onStarted: () -> Unit) {
         recorder.startRecording()

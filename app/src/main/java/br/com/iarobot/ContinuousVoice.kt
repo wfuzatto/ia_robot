@@ -37,6 +37,7 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
     val isModelLoaded: Boolean get() = model != null
     val isCapturing: Boolean get() = capture?.isActive == true && requested
     val isCaptureRequested: Boolean get() = requested && !closed
+    val audioSessionId: Int? get() = capture?.audioSessionId
 
     @Synchronized fun start() {
         if (closed) return
