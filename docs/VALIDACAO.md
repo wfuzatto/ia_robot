@@ -249,7 +249,6 @@
 - Leitura ADB posterior no Moto com Android 15/API 35: `.preview167` mantinha uma única sessão `VOICE_RECOGNITION` ativa, `silenced:false`, com `RECORD_AUDIO` permitido e serviço em primeiro plano havia cerca de 50 minutos. O processo não foi reiniciado durante essa janela observada. Isso apoia a continuidade da captura, mas não comprova que uma chamada falada foi reconhecida ou respondida.
 - O histórico anterior mostra a sessão `18057` silenciada/liberada às 18:00:54 e uma nova sessão `18089` não silenciada às 18:00:59, durante a reabertura do processo do app. Essa observação ocorreu antes do primeiro lançamento do .168 no aparelho; consulte o teste seguinte.
 
-
 ### Primeiro teste do Preview 0.1.68 no Moto G06 — 2026-12-10
 
 - Moto G06, Android 15/API 35, conectado por ADB. O pacote `br.com.iarobot.preview168` foi iniciado; o Preview 0.1.67 foi parado sem desinstalação. Só o serviço de voz do .168 ficou ativo.
