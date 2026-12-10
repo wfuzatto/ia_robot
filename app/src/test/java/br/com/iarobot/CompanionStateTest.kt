@@ -50,6 +50,16 @@ class CompanionStateTest {
         assertEquals(0,state.view(11_000,false).intensity)
     }
 
+    @Test fun expiredAngerReturnsToListeningFaceEvenWhenDailyMoodStaysLow() {
+        val state=CompanionState(0, initialDailyMood=10)
+        state.insult(1_000)
+        assertEquals(Expression.ANGRY,FaceMood.expression(state.view(1_000,false).feeling,false,true,false))
+        val afterExpiry=state.view(11_000,false)
+        assertEquals(Feeling.CALM,afterExpiry.feeling)
+        assertEquals(Expression.LISTENING,FaceMood.expression(afterExpiry.feeling,false,true,false))
+        assertEquals(null,FaceMood.expression(afterExpiry.feeling,true,true,false))
+    }
+
     @Test fun affectionMakesItHappyForTenSeconds() {
         val state=CompanionState(0)
         state.affection(2_000)

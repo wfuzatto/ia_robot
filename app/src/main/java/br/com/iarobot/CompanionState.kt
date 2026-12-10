@@ -13,6 +13,16 @@ enum class Feeling(val label: String, val expression: Expression) {
 }
 
 data class FeelingView(val feeling: Feeling, val intensity: Int, val ignores: Boolean)
+object FaceMood {
+    /** Short reactions own the face; once they expire, active listening becomes visible again. */
+    fun expression(feeling: Feeling, busy: Boolean, listening: Boolean, speaking: Boolean): Expression? = when {
+        feeling != Feeling.CALM -> feeling.expression
+        busy || speaking -> null
+        listening -> Expression.LISTENING
+        else -> null
+    }
+}
+
 data class DailyMoodView(val score: Int, val annoyances: Int, val label: String) {
     /** A compact personality hint lets the persistent mood affect replies without changing the model. */
     val personalityHint: String

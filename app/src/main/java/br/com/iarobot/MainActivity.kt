@@ -269,13 +269,9 @@ class MainActivity : ComponentActivity() {
             }
             dailyMoodBar.progressTintList=ColorStateList.valueOf(dailyColor)
             if(wallNow-lastMoodSaveAt>=60_000L) persistDailyMood(wallNow)
+            val moodExpression=FaceMood.expression(mood.feeling,busy,listening,speaking)
             if(sleeping) face.expression=Expression.SLEEP
-            else if(mood.feeling==Feeling.ANGRY) face.expression=Expression.ANGRY
-            else if(mood.feeling==Feeling.HAPPY) face.expression=Expression.HAPPY
-            else if(mood.feeling==Feeling.STRESSED) face.expression=Expression.SAD
-            else if(mood.feeling==Feeling.SURPRISED) face.expression=Expression.SURPRISED
-            else if(!busy && !listening && !speaking && dailyMood.score<20) face.expression=Expression.ANGRY
-            else if(!busy && !listening && !speaking && dailyMood.score>=80) face.expression=Expression.HAPPY
+            else if(moodExpression!=null) face.expression=moodExpression
             else if(!busy && !listening && !speaking) {
                 val seen=cameraEnabled && now-lastFace<1800
                 if(now-lastTouch>2000) face.expression=Behavior.idle((now-lastTouch)/1000,seen)

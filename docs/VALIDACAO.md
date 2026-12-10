@@ -81,3 +81,7 @@
 - A chamada Kotlin agora encaminha explicitamente o limite de uma ou duas threads ao JNI. A geração usa duas threads no app, o prompt usa quatro, o contexto permanece em 512 tokens e a saída em no máximo 48 tokens.
 - Repetir o benchmark no Preview 0.1.40 carregando o mesmo GGUF e comparar TTFT, tokens/segundo, temperatura e RAM com os números anteriores. Se aparecer `SIGILL` em outro aparelho ARM64, o APK foi compilado especificamente para as extensões do G06 e não deve ser usado nesse aparelho.
 
+## Expressão após irritação — Preview 0.1.41
+- A face vermelha deve durar apenas os 10 segundos da reação curta. Humor diário baixo continua visível na barra e no jeito de responder, mas não deixa a expressão zangada presa à tela.
+- Com escuta ativa, confirmar que a face volta a mostrar que está ouvindo quando os 10 segundos acabam, mesmo se o humor diário permanecer baixo.
+
