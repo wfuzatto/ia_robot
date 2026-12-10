@@ -39,14 +39,37 @@ object Behavior {
 
     fun commandAfterWakeWord(transcript: String, robotName: String): String? {
         val name = robotName.trim().ifEmpty { "Nilo" }
-        val match = Regex("(?i)(?<![\\p{L}\\p{N}])${Regex.escape(name)}(?![\\p{L}\\p{N}])").find(transcript)
+        val greeting = Regex("(?i)^\\s*(?:(?:ei|hey|oi|olá|ola)\\s*[,;:!?-]?\\s*)?")
+        val withoutGreeting = transcript.trim().replaceFirst(greeting, "")
+        val match = Regex("(?i)^${Regex.escape(name)}(?=$|[^\\p{L}\\p{N}])").find(withoutGreeting)
             ?: return null
-        return transcript.substring(match.range.last + 1).trim().trimStart(',', '.', ':', ';', '!', '?', '-').trim()
+        return withoutGreeting.substring(match.range.last + 1).trim().trimStart(',', '.', ':', ';', '!', '?', '-').trim()
     }
 
-    fun commandForListening(transcript: String, robotName: String, direct: Boolean): String? =
-        if (direct) transcript.trim().takeIf { it.isNotEmpty() }
-        else commandAfterWakeWord(transcript, robotName)
+    private fun recoverExplicitJokeAfterWakeMiss(transcript: String): String? {
+        // Vosk can drop the robot's name and hear “Ei” as “em”. Recover only a short,
+        // unmistakable joke request so unrelated background speech still stays ignored.
+        val nearMiss = Regex("(?i)^\\s*(?:em|ei|hey|oi)\\s+(.+?)\\s*[.!?]*\\s*$").matchEntire(transcript)
+            ?: return null
+        val command = nearMiss.groupValues[1].trim()
+        val normalized = java.text.Normalizer.normalize(command.lowercase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
+        val explicitJokeRequests = setOf(
+            "me faz rir", "me faca rir", "conta uma piada", "conta uma piada curta",
+            "me conta uma piada", "me conta uma piada curta", "conte uma piada",
+            "conte uma piada curta", "manda uma piada", "manda uma piada curta",
+            "fala uma piada", "fala uma piada curta", "uma piada", "uma piada curta",
+            "piada curta", "algo engracado"
+        )
+        return command.takeIf { normalized in explicitJokeRequests }
+    }
+
+    fun commandForListening(transcript: String, robotName: String, direct: Boolean): String? {
+        if (direct) return transcript.trim().takeIf { it.isNotEmpty() }
+        return commandAfterWakeWord(transcript, robotName) ?: recoverExplicitJokeAfterWakeMiss(transcript)
+    }
 
     fun isInsult(text: String): Boolean = Regex("(?i)(?<![\\p{L}\\p{N}])(burro|burra|idiota|imbecil|inutil|lixo|babaca|otario|retardado|desgracado)(?![\\p{L}\\p{N}])").containsMatchIn(text)
 }

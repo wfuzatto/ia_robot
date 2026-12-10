@@ -1,6 +1,6 @@
 # IA Robot — Android offline
 
-Protótipo Preview 0.1.55 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robôs de companhia, sem atuadores externos. **Ainda não é uma versão final validada em uso prolongado.**
+Protótipo Preview 0.1.56 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robôs de companhia, sem atuadores externos. **Ainda não é uma versão final validada em uso prolongado.**
 
 ## Compilar
 - Android Studio com JDK 17, SDK 35, NDK 27.2.12479018 e CMake 3.22.1.
@@ -15,7 +15,7 @@ Protótipo Preview 0.1.55 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado 
 ## Primeiro uso
 1. Baixe um GGUF de texto Qwen3.5-0.8B Q4_K_M ou Qwen3-0.6B Q4_K_M e copie para o celular. Pesos não incluídos. Confira origem, licença e hash do arquivo com seu fornecedor.
 2. Abra o aplicativo em paisagem, toque em **Modelo** e selecione o arquivo. O arquivo será copiado ao armazenamento privado; reserve espaço para a cópia.
-3. Autorize o microfone e a notificação de escuta. O Vosk mantém um fluxo local contínuo sem encerrar e reabrir a captura a cada pausa. Diga **“Nilo”** para chamar; diga **“Nilo, [pedido]”** para conversar. Fala sem “Nilo” é descartada. Ao tocar **Falar**, diga o pedido diretamente. **Parar** ou a ação da notificação encerra a escuta.
+3. Autorize o microfone e a notificação de escuta. O Vosk mantém um fluxo local contínuo sem encerrar e reabrir a captura a cada pausa. Diga **“Nilo”** para chamar; diga **“Nilo, [pedido]”** para conversar. Em chamadas normais, fala sem “Nilo” é descartada. Se o Vosk perder o nome mas captar o prefixo “Ei/Em” junto com um pedido explícito de piada, a chamada é recuperada. Ao tocar **Falar**, diga o pedido diretamente. **Parar** ou a ação da notificação encerra a escuta.
 4. **Texto** permite conversar. **Dados** exibe RAM, temperatura de bateria, tempo até primeiro token, tokens/s e benchmark.
 5. O reconhecimento usa o Vosk e um modelo português pequeno empacotado no APK; não depende do pacote de voz do Android nem de rede. O modelo usa memória adicional (aproximadamente 300 MB segundo o projeto Vosk). Um serviço de microfone em primeiro plano mantém a escuta ao alternar de app e apagar a tela. Respostas rápidas e falas programadas funcionam sem GGUF; perguntas gerais usam a LLM apenas quando ela está ativada e o modelo foi importado. Fora da tela, o serviço também fala a resposta quando há uma voz portuguesa local instalada; sem ela, mantém a resposta em texto na notificação.
 6. A fala usa somente uma voz portuguesa instalada no Android, sem fallback para rede. No segundo plano, o mecanismo de TTS é iniciado apenas quando há uma resposta; a voz personalizada inspirada no TARS continua adiada até medirmos CPU, RAM e bateria.
@@ -42,7 +42,7 @@ Protótipo Preview 0.1.55 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado 
 - O GGUF Qwen3-0.6B Q4_K_M gerou texto offline. No Preview 0.1.42 do Moto G06, uma amostra de 20 tokens registrou TTFT de 3,622 s e 11,78 tokens/s, com 1.274 MB de RAM livre, bateria a 28 °C e estado térmico 0. A configuração usa KleidiAI arm64 e instruções ARMv8.2-A dotprod/FP16 confirmadas no G06, lote do prompt 128, duas threads de geração, quatro threads de prompt, contexto 512 e limite de 48 tokens. A amostra curta não garante velocidade constante.
 - O teste prolongado ainda precisa confirmar palavra de chamada com a tela apagada, descarte de conversa alheia, ruído ambiente, consumo de bateria e disputa de CPU/RAM com o GGUF. A captura continua durante a inferência e pausa para TTS e sono; a câmera fica desligada enquanto o GGUF gera tokens.
 - A voz de saída local também pode ser usada com a tela apagada se o Moto tiver uma voz portuguesa instalada. Medir CPU, RAM e bateria durante as respostas faladas no segundo plano; a voz inspirada no TARS segue adiada.
-- O build Preview 0.1.55 está em validação CI; a taxa de tokens/s do Release otimizado com `-O3` ainda precisa ser medida no Moto G06.
+- O build Preview 0.1.56 inclui recuperação conservadora de chamadas de piada quando o Vosk perde o nome; a taxa de tokens/s do Release otimizado com `-O3` ainda precisa ser medida no Moto G06.
 - O aprendizado automático é intencionalmente conservador: só guarda fatos quando reconhece frases explícitas em português, por regras locais. Ainda não resume histórias longas, aprende fatos implícitos nem altera o próprio modelo; emoções e rotina de tamagotchi são regras leves.
 - Contexto e formato de prompt são específicos dos Qwen de texto; outros GGUFs não são garantidos. Não usar VLM ou projector.
 - A escuta em segundo plano funciona enquanto o serviço permanece ativo; palavra de chamada, sensores de sono, consumo de bateria e operação 24/7 ainda precisam de validação prolongada no Moto G06.

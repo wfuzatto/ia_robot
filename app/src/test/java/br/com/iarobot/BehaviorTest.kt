@@ -25,11 +25,20 @@ class BehaviorTest {
         assertEquals("conta uma piada",Behavior.commandAfterWakeWord("Ei Nilo, conta uma piada","Nilo"))
         assertEquals("",Behavior.commandAfterWakeWord("Nilo","Nilo"))
         assertNull(Behavior.commandAfterWakeWord("Conta uma piada","Nilo"))
+        assertNull(Behavior.commandAfterWakeWord("Acho o Nilo engraçado","Nilo"))
     }
     @Test fun pressingSpeakAcceptsOneDirectPhrase() {
         assertEquals("conta uma piada",Behavior.commandForListening("  conta uma piada  ","Nilo",true))
         assertNull(Behavior.commandForListening("conta uma piada","Nilo",false))
         assertEquals("conta uma piada",Behavior.commandForListening("Nilo, conta uma piada","Nilo",false))
+    }
+    @Test fun recoversOnlyExplicitJokesWhenVoskDropsTheWakeName() {
+        val recovered = Behavior.commandForListening("em me faz rir","Nilo",false)
+        assertEquals("me faz rir",recovered)
+        assertTrue(Behavior.quickReply(recovered!!)!!.isNotBlank())
+        assertEquals("me faça rir",Behavior.commandForListening("Ei me faça rir!","Nilo",false))
+        assertNull(Behavior.commandForListening("a conversa me faz rir","Nilo",false))
+        assertNull(Behavior.commandForListening("em deixa a janela aberta","Nilo",false))
     }
     @Test fun jokesHaveAnImmediateOfflineReplyWhileTheModelLoads() {
         assertTrue(Behavior.quickReply("Nilo, conta uma piada curta")!!.isNotBlank())
