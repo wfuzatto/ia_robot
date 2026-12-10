@@ -237,3 +237,11 @@
 - O GGUF Qwen3-0.6B Q4_K_M de 484.220.320 bytes foi importado de Downloads no `.preview167`; o painel mostrou 461 MB. Depois de reiniciar o processo, o app voltou a **Escutando**. O diagnóstico confirmou Vosk pronto, captura ativa e TTS local disponível; memória livre observada: 1.166 MB.
 - Teste por texto de “me faz rir” exibiu a resposta offline e voltou a **Escutando**. O histórico sintético desse teste foi apagado.
 - O usuário reportou que duas chamadas faladas não responderam; o teste acústico no 0.1.67 está pendente. O ADB confirma a permissão de microfone e a sessão ativa, mas não consegue gerar fala humana para validar a transcrição.
+
+### Preview 0.1.68 — estado de microfone silenciado — 2026-12-10
+
+- O serviço agora registra `AudioManager.AudioRecordingCallback` e correlaciona `AudioRecordingConfiguration.isClientSilenced` com o ID exato da sessão `AudioRecord` usada pelo Vosk. A tela e a notificação deixam de afirmar que está escutando se o Android estiver silenciando a captura e voltam ao standby quando ela for liberada.
+- A detecção observa as mudanças do sistema sem reiniciar o gravador em ciclos curtos; o watchdog de falha da captura continua separado para quando as leituras realmente pararem.
+- O teste unitário de `VoiceStandbyStatus` confirma que o estado silenciado é mostrado. GitHub Actions [run 48650451378](https://github.com/wfuzatto/ia_robot/actions/runs/48650451378) passou em testes unitários, Release e todas as variantes Preview.
+- Preview APK separado: `br.com.iarobot.preview168`, versionCode 69, em `outputs/ia-robot-preview-0.1.68/IA-Robot-v0.1.68-preview.apk`; SHA-256 `5A63935B3EBE4E379DD5FD69815B36E779646F183430471D5EEA033A2335865A`.
+- O APK ainda não foi instalado no Moto G06 para preservar o Preview 0.1.67 e o teste acústico humano pendente. O callback indica e acompanha um silenciamento reportado pelo Android, mas a correção ainda precisa de validação de fala real no aparelho.
