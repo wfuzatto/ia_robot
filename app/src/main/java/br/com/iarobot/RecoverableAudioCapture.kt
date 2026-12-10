@@ -15,7 +15,7 @@ internal class RecoverableAudioCapture private constructor(
     private val bufferSamples: Int,
     private val onFinal: (String) -> Unit,
     private val onPartial: (String) -> Unit,
-    private val onHeartbeat: (Int) -> Unit,
+    private val onHeartbeat: (Double) -> Unit,
     private val onError: (Exception) -> Unit,
     private val onStopped: (RecoverableAudioCapture) -> Unit
 ) {
@@ -141,7 +141,7 @@ internal class RecoverableAudioCapture private constructor(
             sampleRate: Int,
             onFinal: (String) -> Unit,
             onPartial: (String) -> Unit,
-            onHeartbeat: (Int) -> Unit,
+            onHeartbeat: (Double) -> Unit,
             onError: (Exception) -> Unit,
             onStopped: (RecoverableAudioCapture) -> Unit
         ): RecoverableAudioCapture {
