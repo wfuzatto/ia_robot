@@ -160,3 +160,7 @@
 
 
 
+
+- GitHub Actions run [48581320769](https://github.com/wfuzatto/ia_robot/actions/runs/48581320769) passou em testes unitários, Release e nas variantes Preview. Artefato `16422127336`.
+- Instalado como `br.com.iarobot.preview160`, versão `0.1.60-preview-0.1.60`, ao lado do `.preview159` (forçado a parar sem apagar dados). O GGUF de 462 MB foi importado e, após encerrar e reabrir o processo, carregou automaticamente; PSS observado em cerca de 980 MB.
+- A sessão de voz do `.preview160` permaneceu ativa e `silenced:false`. Na reprodução seguinte pelo PC, **Dados** mostrou nível atual 0%, pico de 5 s 0% e nenhuma hipótese; essa fonte não levou som ao microfone nessa tentativa. Não é validação acústica humana.
