@@ -1,6 +1,6 @@
 # IA Robot — Android offline
 
-Protótipo Preview 0.1.66 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robôs de companhia, sem atuadores externos. **Ainda não é uma versão final validada em uso prolongado.**
+Protótipo Preview 0.1.67 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado em robôs de companhia, sem atuadores externos. **Ainda não é uma versão final validada em uso prolongado.**
 
 ## Compilar
 - Android Studio com JDK 17, SDK 35, NDK 27.2.12479018 e CMake 3.22.1.
@@ -8,7 +8,7 @@ Protótipo Preview 0.1.66 para Moto G06, em Kotlin + C++ (arm64-v8a). Inspirado 
 - Use **Release** para medir velocidade. O APK Debug deixa a inferência C++ sem otimizações de produção.
 - Abra a raiz no Android Studio e sincronize. A primeira compilação baixa dependências e o código llama.cpp fixado por SHA.
 - APK: `app/build/outputs/apk/release/app-release.apk`.
-- GitHub Actions: workflow Android CI produz APKs Release e Preview. O Preview usa o identificador `br.com.iarobot.preview` e pode ser instalado ao lado da versão normal sem remover seus dados; preferências e modelo importado são separados. A variante `previewModesVoice` do Preview 0.1.66 usa `br.com.iarobot.preview166`, mantendo os Previews anteriores e seus dados intactos.
+- GitHub Actions: workflow Android CI produz APKs Release e Preview. O Preview usa o identificador `br.com.iarobot.preview` e pode ser instalado ao lado da versão normal sem remover seus dados; preferências e modelo importado são separados. A variante `previewModesVoice` do Preview 0.1.67 usa `br.com.iarobot.preview167`, mantendo os Previews anteriores e seus dados intactos.
 - Atualizações instaláveis precisam ser assinadas sempre pela mesma chave privada. Sem essa chave, o CI usa a chave Debug temporária apenas para testes descartáveis. Crie uma chave local com `keytool -genkeypair -keystore ia-robot-release.jks -alias ia-robot -keyalg RSA -keysize 4096 -validity 10000` e cadastre no GitHub Actions os secrets `IA_ROBOT_RELEASE_KEYSTORE_BASE64`, `IA_ROBOT_RELEASE_STORE_PASSWORD`, `IA_ROBOT_RELEASE_KEY_ALIAS` e `IA_ROBOT_RELEASE_KEY_PASSWORD`. Nunca envie o keystore ou senhas ao repositório nem os perca; um APK assinado por outra chave não atualiza o app instalado.
 - A instalação exige Android com ABI arm64-v8a. Confirme com `adb shell getprop ro.product.cpu.abilist`.
 

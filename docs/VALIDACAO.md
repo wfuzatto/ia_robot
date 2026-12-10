@@ -226,3 +226,10 @@
 - Importe o `Qwen3-0.6B-Q4_K_M.gguf` de 484.220.320 bytes de Downloads para o `.preview166`. Após `am force-stop` e reabertura, o modelo carregou automaticamente: painel **Dados** mostrou 461 MB; PSS de 973.552 KiB após reiniciar e 993.501 KiB após o benchmark, com 1.237 MB de RAM disponível na leitura anterior.
 - Benchmark local do GGUF: 31 tokens, TTFT 2.979 ms, total 5.483 ms, 11,98 tokens/s. A resposta local por texto “me faz rir” produziu uma piada sem esperar o GGUF; depois da fala TTS e do benchmark, a interface voltou a “Escutando”. Apaguei as conversas sintéticas; **Ver o que aprendi** confirmou que não restaram fatos nem bordões.
 - Depois do reinício do processo, o Android registrou a sessão `18025` como `VOICE_RECOGNITION`, mono/16 kHz, `silenced:false`; o painel mostrou Vosk pronto e captura ativa. Ainda falta uma pessoa dizer “Ei, Nilo, me faz rir” perto do Moto para validar transcrição e resposta acústicas.
+
+### Preview 0.1.67 — fila durante carga e recuperação de TTS — 2026-12-10
+
+- Pedido geral reconhecido enquanto o GGUF carrega automaticamente agora fica guardado e é enviado ao modelo assim que a carga termina; respostas instantâneas de brincadeira continuam imediatas.
+- A escuta volta a aceitar resultados se o mecanismo TTS não entregar callback de fim; o watchdog interrompe a fala travada depois de um prazo proporcional ao texto. O botão **Falar** inicia seu limite de 15 segundos mesmo quando a captura já está ativa.
+- No Moto, antes da atualização, o painel **Dados** mostrou serviço/captura ativos e leitura recente, mas nenhuma transcrição parcial ou final desde a abertura atual do app. O RMS de 0,04% foi medido em silêncio ambiente e não valida a entrada durante fala humana.
+- Ainda falta repetir duas chamadas acústicas no Moto G06 com o Preview 0.1.67. O pacote `.preview167` é separado para preservar o `.preview166` e os dados dele; será necessário importar o GGUF novamente para testar perguntas gerais nessa instalação.

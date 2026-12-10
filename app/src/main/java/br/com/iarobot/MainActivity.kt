@@ -177,6 +177,7 @@ class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech?=null
     private var ttsReady=false
     private var replySequence=0L
+    private var replyWatchdog:Runnable?=null
     @Volatile private var activeReplyUtterance:String?=null
     private var lastMetrics="Nenhum teste executado."
     private var lastMoodSaveAt=0L
@@ -401,6 +402,7 @@ class MainActivity : ComponentActivity() {
             voiceEnabled=true
             handler.removeCallbacks(directListenTimeout)
             directListenWindow.arm()
+            if(listening) scheduleDirectListenTimeout()
             listening=false
             voiceRetryDelay=500L
             if(sleeping) { awakeOverrideUntil=SystemClock.uptimeMillis()+300_000L; setSleeping(false) }
@@ -502,6 +504,7 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putString("companionMode",next.name).apply()
         updateProximityRegistration()
         clearDirectListen()
+        replyWatchdog?.let(handler::removeCallbacks); replyWatchdog=null
         activeReplyUtterance=null
         tts?.stop(); speaking=false
         if(next==CompanionMode.TAMAGOTCHI) {
@@ -609,6 +612,13 @@ class MainActivity : ComponentActivity() {
             setResponse(answer); status.text="Resposta programada · LLM desligada"
             face.expression=Expression.HAPPY; speak(answer); return
         }
+        if(loadingModel && allowVoiceWhileLoading && modelFile.isFile) {
+            pendingQuestion=q
+            setResponse("Guardei seu pedido. Assim que meu cérebro terminar de carregar, eu respondo.")
+            face.expression=Expression.THINKING
+            status.text="Pedido guardado · respondo quando o GGUF terminar de carregar"
+            return
+        }
         if(!ready) {
             if(modelFile.isFile && !loadingModel) loadSavedModel()
             val answer=Behavior.scriptedReply(q)
@@ -662,6 +672,7 @@ class MainActivity : ComponentActivity() {
         handler.removeCallbacks(listenAgain)
         clearDirectListen()
         VoiceForegroundService.send(this,VoiceForegroundService.ACTION_STOP)
+        replyWatchdog?.let(handler::removeCallbacks); replyWatchdog=null
         activeReplyUtterance=null
         listening=false; tts?.stop(); speaking=false
         face.expression=Expression.NORMAL
@@ -745,6 +756,8 @@ class MainActivity : ComponentActivity() {
         if(id==null || id!=activeReplyUtterance) return
         ui {
             if(id!=activeReplyUtterance) return@ui
+            replyWatchdog?.let(handler::removeCallbacks)
+            replyWatchdog=null
             activeReplyUtterance=null
             speaking=false
             face.expression=Expression.NORMAL
@@ -766,6 +779,15 @@ class MainActivity : ComponentActivity() {
         val utteranceId="reply-${++replySequence}"
         activeReplyUtterance=utteranceId
         speaking=true
+        replyWatchdog?.let(handler::removeCallbacks)
+        val watchdog=Runnable {
+            if(activeReplyUtterance==utteranceId) {
+                tts?.stop()
+                finishReplyUtterance(utteranceId)
+            }
+        }
+        replyWatchdog=watchdog
+        handler.postDelayed(watchdog,(4_000L+text.length*90L).coerceIn(8_000L,30_000L))
         if(tts?.speak(text,TextToSpeech.QUEUE_FLUSH,null,utteranceId)!=TextToSpeech.SUCCESS) finishReplyUtterance(utteranceId)
     }
     private fun pauseVoiceForResponse() {
@@ -861,7 +883,11 @@ class MainActivity : ComponentActivity() {
             handler.removeCallbacks(listenAgain)
             VoiceForegroundService.send(this,VoiceForegroundService.ACTION_SLEEP)
             listening=false
-            if(speaking) { tts?.stop(); speaking=false }
+            if(speaking) {
+                replyWatchdog?.let(handler::removeCallbacks); replyWatchdog=null
+                activeReplyUtterance=null
+                tts?.stop(); speaking=false
+            }
             if(cameraEnabled) { resumeCameraAfterSleep=true; stopCamera() }
             face.gazeX=0f; face.gazeY=0f
             face.expression=Expression.SLEEP
@@ -1059,6 +1085,7 @@ class MainActivity : ComponentActivity() {
         sensorManager.unregisterListener(sensorListener)
         proximityRegistered=false; proximityNear=false; proximityGate.endNear()
         if(voiceReceiverRegistered) { unregisterReceiver(voiceReceiver); voiceReceiverRegistered=false }
+        activeReplyUtterance=null; replyWatchdog=null
         tts?.stop(); tts?.shutdown()
         slipTone?.release(); slipTone=null
         cameraWorker.shutdown(); localMemory.close()
@@ -1073,7 +1100,11 @@ class MainActivity : ComponentActivity() {
         if(voiceReceiverRegistered) { unregisterReceiver(voiceReceiver); voiceReceiverRegistered=false }
         super.onPause()
         handler.removeCallbacks(listenAgain)
-        if(speaking) { tts?.stop(); speaking=false; acceptVoiceResults() }
+        if(speaking) {
+            replyWatchdog?.let(handler::removeCallbacks); replyWatchdog=null
+            activeReplyUtterance=null
+            tts?.stop(); speaking=false; acceptVoiceResults()
+        }
     }
 }
 
