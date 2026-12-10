@@ -100,4 +100,13 @@
 - Humor diário “Bravo” continua na barra de 24 horas, mas não prende os olhos na expressão vermelha. Depois que a reação temporária acaba, confirmar que a face retorna ao estado “Escutando”.
 - Instalar o APK `previewFaceReset` como pacote separado (`br.com.iarobot.previewfacereset`); ele mantém intactos o pacote estável e os outros Previews, com memória/modelo próprios.
 
+## Dois modos e indicador circular — Preview 0.1.48–0.1.49
+- CI #73 passou nos testes unitários e montou os APKs Release e Preview, inclusive `previewModes`.
+- Instalado `br.com.iarobot.previewmodes` no Moto G06 por ADB sem remover os Previews anteriores. A atualização de `previewFaceReset` falhou por assinatura diferente, então seus dados foram preservados.
+- O donut pequeno apareceu no canto superior esquerdo. Toque nele abriu um modal com emoção, humor de 24 horas, incômodos, sono, escuta e disponibilidade do sensor de proximidade.
+- ADB identificou acelerômetro, luz e proximidade (`sip3510_ps`). Este último detecta aproximação muito perto do telefone, não presença no cômodo.
+- Troca IA → Tamagotchi ocultou Falar, Texto, Parar e Modelo; `RECORD_AUDIO` deixou de estar em execução. Troca Tamagotchi → IA restaurou os controles e `RECORD_AUDIO` voltou a executar.
+- Com a câmera e a escuta ativas durante a vigília temporária, o aparelho voltou automaticamente ao sono noturno. `appops` deixou de mostrar CAMERA e RECORD_AUDIO em execução; a tela mostrou os olhos fechados e centrados, sem acompanhamento de rosto.
+- O Preview 0.1.49 impede tom e mensagens de vigília ao trocar de modo durante o sono, e evita carregar GGUF enquanto dorme. A verificação de duas chamadas acústicas seguidas ainda está pendente.
+
 
