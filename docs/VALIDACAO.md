@@ -209,4 +209,9 @@
 - Para o robô chamado Nilo, pedidos explícitos de piada são recuperados se o Vosk transcrever o nome como “Nino” ou “Milo”, inclusive com “Ei” antes do nome. A recuperação continua limitada a frases de piada conhecidas; outros pedidos precisam do nome configurado e fala sem chamada segue descartada.
 - Testes unitários cobrem as duas confusões, o prefixo “Ei”, nomes diferentes, pedidos não listados e fala sem palavra de chamada.
 - A variante `previewModesVoice` agora instala como `br.com.iarobot.preview165` (versionCode 66), preservando o `.preview164` e seus dados para comparação no Moto G06.
-- Validação acústica da chamada humana ainda pendente.
+- GitHub Actions [run 48626302051](https://github.com/wfuzatto/ia_robot/actions/runs/48626302051) passou em `:app:testDebugUnitTest`, `:app:assembleRelease` e nas variantes Preview. Artefato `16446171499`.
+- O APK Preview, baseado no build type Release, foi instalado no Moto G06 como `0.1.65-preview-0.1.65`; SHA-256 `298F4966D0338301F14BFFB0B67115523713064C81AE812589E9BB5D71D4DF31`.
+- Capture Vosk `VOICE_RECOGNITION` mono a 16 kHz: a sessão `17905` permaneceu ativa e `silenced:false` de 16:26:53 até o encerramento explícito do app às 16:40:50 para testar o carregamento automático; não houve reinício periódico observado nesse intervalo. Reabrir o app iniciou a sessão `17953`, também ativa e `silenced:false`.
+- Importei `Qwen3-0.6B-Q4_K_M.gguf` (484.220.320 bytes; 461 MiB pelo painel **Dados**) de Downloads. Após `am force-stop` e nova abertura, o modelo foi recarregado automaticamente; o benchmark executou novamente. PSS observado: 973.669 KiB; RAM disponível: 1.341 MB.
+- Benchmark inicial: 11 tokens, TTFT 2.967 ms, total 3.849 ms, 11,34 tokens/s. Após reabrir o app: 11 tokens, TTFT 3.744 ms, total 4.669 ms, 10,81 tokens/s. A câmera não estava autorizada nem em uso durante esses ensaios.
+- O painel **Dados** mostrou Vosk pronto e captura ativa, mas RMS ambiente de 0,04%, pico de 0,05% e nenhuma hipótese parcial/final. Isso não valida reconhecimento falado; a chamada humana ainda precisa confirmar que “Ei, Nilo, me faz rir” produz transcrição e resposta.
