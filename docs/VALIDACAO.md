@@ -140,6 +140,8 @@
 - APK instalado como `br.com.iarobot.preview157`, versão `0.1.57-preview-0.1.57`. O Preview 0.1.56 (`br.com.iarobot.previewmodesvoice`) e os demais pacotes continuaram instalados.
 - A Activity abriu em **Escutando**, `RECORD_AUDIO` ficou ativo no AppOps e a câmera permaneceu inativa.
 - IA → Tamagotchi liberou `RECORD_AUDIO`; o modal mostrou o sensor de proximidade disponível e o gesto ativo, confirmando que o listener foi registrado. Tamagotchi → IA restaurou a captura. Não houve interação física de mão com o sensor.
+- Com dois Previews abertos, Android manteve duas gravações `VOICE_RECOGNITION` e alternou qual delas estava silenciada. `am force-stop br.com.iarobot.previewmodesvoice` parou só o serviço antigo, sem desinstalar o pacote ou apagar seus dados; depois disso, só `br.com.iarobot.preview157` gravava e o Android reportava `silenced:false`.
+- Benchmark Release no Qwen3-0.6B Q4_K_M: 29 tokens, TTFT 2,586 s, total 4,932 s e 11,94 tokens/s. Após o benchmark, PSS de 941 MB, RAM livre em torno de 1,3 GB, câmera inativa, bateria a 28 °C; a leitura térmica separada reportou SoC a 41,5 °C e estado térmico 0.
 - A chamada com voz humana ainda não foi validada nesta instalação. O teste sintético do PC deixou o RMS em 0% e não verifica a rota acústica até o telefone.
 
 
