@@ -16,7 +16,7 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
         fun onReady()
         fun onText(text: String)
         fun onPartial(text: String)
-        fun onAudioHeartbeat(levelPercent: Int)
+        fun onAudioHeartbeat(levelPercent: Double)
         fun onError(error: String)
     }
 
@@ -173,7 +173,7 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
         main.post { if (isCurrentRequest(generation)) listener.onPartial(text) }
     }
 
-    private fun deliverHeartbeat(levelPercent: Int, generation: Long) {
+    private fun deliverHeartbeat(levelPercent: Double, generation: Long) {
         if (!isCurrentRequest(generation)) return
         main.post { if (isCurrentRequest(generation)) listener.onAudioHeartbeat(levelPercent) }
     }

@@ -9,7 +9,7 @@
 - Simular ou reproduzir erro de abertura do microfone/Vosk: confirmar que a tentativa de recuperação espera 1, 2, 4… até 30 segundos, sem ciclos de abre/fecha por segundo, e que o atraso só volta a 1 segundo depois de 30 segundos de captura estável.
 - Pausar e retomar a captura enquanto uma sessão anterior está encerrando; confirmar que callbacks atrasados da sessão antiga não param nem reiniciam a sessão atual.
 - Confirmar no Moto G06 o uso de RAM após carregar Vosk e GGUF juntos, t/tokens durante geração e temperatura após 15 minutos de fala. O Vosk small costuma usar cerca de 300 MB em execução, além do arquivo de modelo.
-- Repetir o teste com tela apagada e após alternar de app; confirmar que a notificação permanece, o fluxo não reinicia, uma chamada sem pedido abre a janela de 8 segundos para a frase seguinte e a resposta local aparece na notificação. Conferir também despertar por luz e acelerômetro. Em Configurações de privacidade, validar que a captura para durante sono e inferência e volta após resposta/despertar.
+- Repetir o teste com tela apagada e após alternar de app; confirmar que a notificação permanece, o fluxo não reinicia, uma chamada sem pedido abre a janela de 15 segundos para a frase seguinte e a resposta local aparece na notificação. Conferir também despertar por luz e acelerômetro. Em Configurações de privacidade, validar que a captura para durante sono e inferência e volta após resposta/despertar.
 - Fazer o primeiro teste noturno depois de desbloquear e abrir o app; ele deve iniciar o serviço de sensores enquanto a Activity está visível, entrar em sono e continuar apto a acordar por luz/chacoalhão com a tela apagada.
 - Importar GGUF Qwen3.5-0.8B e Qwen3-0.6B separadamente; medir Release com a mesma pergunta. A versão 0.1.3 ativa KleidiAI, lote de prompt 128, 2 threads de geração, 4 de prompt, janela 512 e limite de saída 48 tokens; registrar as métricas antes/depois.
 - Registrar TTFT, tokens/s, memória disponível, estado térmico e temperatura da bateria após 1, 5, 15 minutos. Temperatura da bateria não é temperatura da CPU.
@@ -157,6 +157,11 @@
 - Extraí o mesmo modelo português do APK 0.1.59 e testei localmente com voz SAPI pt-BR a 16 kHz: “Ei, Nilo, me faz rir” foi decodificado como “nilo me faz rir” (o prefixo “Ei” caiu), forma que o roteador já aceita. A frase sem o nome do robô continua sendo descartada.
 - Reproduzir a amostra sintética nos alto-falantes do PC enquanto o Moto escutava gerou transcrições incorretas (“ano novo”, “leiam”/“mim”) e não uma resposta. O RMS já estava em 0% quando os dados foram consultados; a posição do telefone e a qualidade da rota PC → microfone não foram medidas.
 - O Preview 0.1.60 também cobre por teste unitário a janela de pico de cinco segundos e a rota da transcrição “nilo me faz rir”. Ainda falta uma pessoa dizer a chamada perto do Moto G06 para confirmar reconhecimento e resposta no uso real.
+
+## Medidor acústico e escuta manual — Preview 0.1.61
+- O nível agora agrega os blocos de áudio de cada segundo inteiro; o painel preserva duas casas decimais, em vez de arredondar qualquer sinal abaixo de 1% para zero. A janela **Falar** passa a aceitar uma frase direta por até 15 segundos depois que a captura estiver pronta.
+- O medidor mantém somente soma dos quadrados, contagem de amostras e nível por segundo; nenhum áudio PCM é salvo ou mantido entre janelas de cálculo. O pico diagnóstico continua restrito aos cinco segundos recentes.
+- Esta alteração torna o sinal baixo/curto mais visível, mas ainda é necessário dizer “Ei, Nilo, me faz rir” perto do Moto G06, confirmar uma hipótese parcial/final e ouvir a resposta. Estado de captura não valida esse teste.
 
 
 

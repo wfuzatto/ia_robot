@@ -192,7 +192,7 @@ class VoiceForegroundService : Service() {
                         if (!isAppVisible()) {
                             if (command != null) {
                                 if (command.isBlank()) {
-                                    directListenUntil = SystemClock.elapsedRealtime() + 8_000L
+                                    directListenUntil = SystemClock.elapsedRealtime() + DIRECT_LISTEN_WINDOW_MS
                                     updateNotification("Nilo acordou · diga o que precisa")
                                 } else {
                                     handleBackgroundCommand(command)
@@ -203,7 +203,7 @@ class VoiceForegroundService : Service() {
                     override fun onPartial(text: String) {
                         if (!voiceResultsAreSuppressed() && isAppVisible()) broadcast(ACTION_PARTIAL, text)
                     }
-                    override fun onAudioHeartbeat(levelPercent: Int) {
+                    override fun onAudioHeartbeat(levelPercent: Double) {
                         AudioCaptureDiagnostics.update(levelPercent)
                     }
                     override fun onError(error: String) {
@@ -700,6 +700,7 @@ class VoiceForegroundService : Service() {
         private const val CAPTURE_WATCHDOG_INTERVAL_MS = 5_000L
         private const val CAPTURE_WATCHDOG_STALE_MS = 8_000L
         private const val SELF_SPEECH_COOLDOWN_MS = 1_200L
+        private const val DIRECT_LISTEN_WINDOW_MS = 15_000L
 
         fun send(context: android.content.Context, action: String) {
             val intent = Intent(context, VoiceForegroundService::class.java).setAction(action)

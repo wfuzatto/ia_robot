@@ -1,7 +1,7 @@
 package br.com.iarobot
 
 /** Lets the manual “Falar” action bypass the wake word briefly, then restores wake-only listening. */
-class DirectListenWindow(private val durationMs: Long = 8_000L) {
+class DirectListenWindow(private val durationMs: Long = 15_000L) {
     private var armed = false
     private var expiresAt = 0L
 

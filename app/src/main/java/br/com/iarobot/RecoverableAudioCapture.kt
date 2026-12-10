@@ -68,7 +68,8 @@ internal class RecoverableAudioCapture private constructor(
     private fun readLoop() {
         try {
             val buffer = ShortArray(bufferSamples)
-            var lastHeartbeatAt = 0L
+            val meter = AudioRmsAccumulator()
+            var lastHeartbeatAt = SystemClock.elapsedRealtime()
             var lastAudioAt = SystemClock.elapsedRealtime()
             while (running) {
                 val count = recorder.read(buffer, 0, buffer.size)
@@ -82,9 +83,11 @@ internal class RecoverableAudioCapture private constructor(
                     continue
                 }
                 lastAudioAt = SystemClock.elapsedRealtime()
+                meter.add(buffer, count)
                 if (lastAudioAt - lastHeartbeatAt >= HEARTBEAT_INTERVAL_MS) {
                     lastHeartbeatAt = lastAudioAt
-                    onHeartbeat(AudioSignalLevel.rmsPercent(buffer, count))
+                    onHeartbeat(meter.rmsPercent())
+                    meter.reset()
                 }
                 if (recognizer.acceptWaveForm(buffer, count)) onFinal(recognizer.result)
                 else onPartial(recognizer.partialResult)
@@ -170,38 +173,64 @@ internal class RecoverableAudioCapture private constructor(
 
 /** RMS meter for diagnostic metadata only; audio samples are never stored. */
 internal object AudioSignalLevel {
-    fun rmsPercent(samples: ShortArray, count: Int): Int {
+    fun rmsPercent(samples: ShortArray, count: Int): Double {
         val usable = count.coerceIn(0, samples.size)
-        if (usable == 0) return 0
         var sumSquares = 0.0
         for (index in 0 until usable) {
             val value = samples[index].toDouble()
             sumSquares += value * value
         }
-        val rms = kotlin.math.sqrt(sumSquares / usable)
-        return (rms * 100.0 / Short.MAX_VALUE).toInt().coerceIn(0, 100)
+        return rmsPercent(sumSquares, usable)
+    }
+
+    internal fun rmsPercent(sumSquares: Double, sampleCount: Int): Double {
+        if (sampleCount <= 0) return 0.0
+        val rms = kotlin.math.sqrt(sumSquares / sampleCount)
+        return (rms * 100.0 / Short.MAX_VALUE).coerceIn(0.0, 100.0)
+    }
+}
+
+/** Aggregates signal strength across the heartbeat interval without retaining PCM samples. */
+internal class AudioRmsAccumulator {
+    private var sumSquares = 0.0
+    private var sampleCount = 0
+
+    fun add(samples: ShortArray, count: Int) {
+        val usable = count.coerceIn(0, samples.size)
+        for (index in 0 until usable) {
+            val value = samples[index].toDouble()
+            sumSquares += value * value
+        }
+        sampleCount += usable
+    }
+
+    fun rmsPercent(): Double = AudioSignalLevel.rmsPercent(sumSquares, sampleCount)
+
+    fun reset() {
+        sumSquares = 0.0
+        sampleCount = 0
     }
 }
 
 /** Keeps a short rolling window of signal levels only; audio and transcripts are never retained here. */
 internal class AudioPeakWindow(private val windowMs: Long = 5_000L) {
-    private data class Sample(val atWallMs: Long, val percent: Int)
+    private data class Sample(val atElapsedMs: Long, val percent: Double)
     private val samples = java.util.ArrayDeque<Sample>()
 
-    @Synchronized fun record(level: Int, atWallMs: Long) {
-        prune(atWallMs)
-        samples.addLast(Sample(atWallMs, level.coerceIn(0, 100)))
+    @Synchronized fun record(level: Double, atElapsedMs: Long) {
+        prune(atElapsedMs)
+        samples.addLast(Sample(atElapsedMs, level.coerceIn(0.0, 100.0)))
     }
 
-    @Synchronized fun recentPeakPercent(nowWallMs: Long): Int {
-        prune(nowWallMs)
-        var peak = 0
+    @Synchronized fun recentPeakPercent(nowElapsedMs: Long): Double {
+        prune(nowElapsedMs)
+        var peak = 0.0
         for (sample in samples) peak = maxOf(peak, sample.percent)
         return peak
     }
 
-    private fun prune(nowWallMs: Long) {
-        while (samples.isNotEmpty() && nowWallMs - samples.peekFirst().atWallMs > windowMs) {
+    private fun prune(nowElapsedMs: Long) {
+        while (samples.isNotEmpty() && nowElapsedMs - samples.peekFirst().atElapsedMs > windowMs) {
             samples.removeFirst()
         }
     }
@@ -213,17 +242,17 @@ internal object AudioCaptureDiagnostics {
 
     @Volatile var lastReadAtWallMs: Long = 0L
         private set
-    @Volatile var levelPercent: Int = 0
+    @Volatile var levelPercent: Double = 0.0
         private set
 
-    fun update(level: Int) {
+    fun update(level: Double) {
         val now = System.currentTimeMillis()
-        levelPercent = level.coerceIn(0, 100)
+        levelPercent = level.coerceIn(0.0, 100.0)
         lastReadAtWallMs = now
         peakWindow.record(levelPercent, SystemClock.elapsedRealtime())
     }
 
-    fun recentPeakPercent(nowElapsedMs: Long = SystemClock.elapsedRealtime()): Int = peakWindow.recentPeakPercent(nowElapsedMs)
+    fun recentPeakPercent(nowElapsedMs: Long = SystemClock.elapsedRealtime()): Double = peakWindow.recentPeakPercent(nowElapsedMs)
 }
 
 internal object AudioCaptureHealth {

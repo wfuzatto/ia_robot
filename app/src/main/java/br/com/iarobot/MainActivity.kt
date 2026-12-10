@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
         private val worker = LocalBrainRuntime.worker
         private const val MESS_CADENCE_VERSION = 1
         private const val MESS_INTERVAL_MS = 24 * 60 * 60 * 1_000L
-        private const val DIRECT_LISTEN_WINDOW_MS = 8_000L
+        private const val DIRECT_LISTEN_WINDOW_MS = 15_000L
         private const val PROXIMITY_HOLD_MS = 650L
         private const val PROXIMITY_COOLDOWN_MS = 15_000L
         private const val PROXIMITY_MIN_LIGHT_LUX = 2f
@@ -683,7 +683,7 @@ class MainActivity : ComponentActivity() {
             scheduleDirectListenTimeout()
             voiceRetryDelay=500L
             showTransientReaction("Tô aqui. Manda a boa.")
-            status.text="Pode falar em até 8 segundos"
+            status.text="Pode falar em até 15 segundos"
             speak(response.text.toString())
         } else { voiceRetryDelay=500L; ask(command) }
     }
@@ -970,7 +970,7 @@ class MainActivity : ComponentActivity() {
         val audioHeartbeatAt=AudioCaptureDiagnostics.lastReadAtWallMs
         val audioLevel=AudioCaptureDiagnostics.levelPercent
         val recentAudioPeak=AudioCaptureDiagnostics.recentPeakPercent()
-        val audioHeartbeat=if(audioHeartbeatAt<=0L) "nunca" else "há "+((System.currentTimeMillis()-audioHeartbeatAt).coerceAtLeast(0L)/1000)+" s · nível "+audioLevel+"% · pico nos últimos 5 s "+recentAudioPeak+"%"
+        val audioHeartbeat=if(audioHeartbeatAt<=0L) "nunca" else String.format(Locale.US,"há %d s · nível %.2f%% · pico nos últimos 5 s %.2f%%",((System.currentTimeMillis()-audioHeartbeatAt).coerceAtLeast(0L)/1000),audioLevel,recentAudioPeak)
         val details="ABI: "+Build.SUPPORTED_ABIS.joinToString()+ "\nRAM disponível: "+info.availMem/1048576+" MB\nRAM total: "+info.totalMem/1048576+" MB\nModelo: "+modelFile.length()/1048576+" MB\nVoz: "+voiceMode+"\nModelo de voz pronto: "+prefs.getBoolean("voiceModelLoaded",false)+"\nCaptura do serviço: "+prefs.getBoolean("voiceCapturing",false)+"\nGravações vistas pelo Android: "+recordingState+"\nÚltima leitura do microfone: "+audioHeartbeat+"\nÚltima hipótese parcial: "+lastVoicePartial+" ("+elapsedSince(lastVoicePartialAt)+")\nÚltima frase completa: "+lastVoiceFinal+" ("+elapsedSince(lastVoiceFinalAt)+")\nTemperatura bateria: "+temp+" °C\nEstado térmico Android: "+thermal+"\nVoz TTS local: "+ttsReady+"\n"+lastMetrics
         AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(details)
             .setNeutralButton("Benchmark"){_,_->ask("Diga em duas frases o que é um robô de companhia.")}.setPositiveButton("Fechar",null).show()
