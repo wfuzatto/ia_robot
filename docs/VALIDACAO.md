@@ -175,3 +175,11 @@
 - Vosk ficou pronto e `RECORD_AUDIO` permaneceu ativo; **Falar** abriu a janela manual de 15 s e expirou de volta ao standby mantendo a escuta.
 - **Dados** indicou nível ambiente de 0,04%, pico de 5 s de 0,04% e nenhuma hipótese enquanto não havia fala humana. A reprodução sintética no PC não alterou o nível nem gerou hipótese, portanto não validou a rota acústica.
 - O usuário havia reportado que um Preview anterior não respondeu às chamadas. Na verificação do `.preview161` ainda falta uma chamada humana próxima ao Moto para confirmar nível durante a fala, hipótese parcial/final e resposta.
+
+### Preview 0.1.62 — memória do diário e Moto G06
+- A recuperação de histórias pesquisa as 1.000 conversas mantidas; compara termos sem distinguir acentos e ordena relevância antes da recência. Testes unitários cobrem uma lembrança no índice 900 e “avó”/“avo”. Isso consulta o diário local; não treina os pesos da LLM.
+- GitHub Actions [run 48597662652](https://github.com/wfuzatto/ia_robot/actions/runs/48597662652) passou em testes unitários, Release e todas as variantes Preview. Artefato `16429869979`.
+- Instalado no Moto G06 como `br.com.iarobot.preview162`, versão `0.1.62-preview-0.1.62`. O `.preview161` foi parado sem desinstalar nem apagar seus dados. O GGUF Qwen3-0.6B Q4_K_M foi importado e carregou automaticamente nesta instalação.
+- Em **Dados**, Vosk aparece pronto, captura do serviço ativa, Android reporta `VOICE_RECOGNITION`, leitura recente de 0,04% e pico de 0,04%; não havia hipótese parcial/final. O diagnóstico do Android mostrou a sessão do `.preview162` ativa e `silenced:false` por cerca de oito minutos, sem ciclo de abre/fecha nesse intervalo.
+- Cancelei uma edição de texto de teste antes de enviar; ela não entrou no diário. A tela voltou a **Escutando**.
+- A chamada acústica feita por uma pessoa continua pendente. Captura aberta e RMS de ambiente não comprovam reconhecimento: falar “Ei, Nilo, me faz rir” perto do Moto e conferir hipótese parcial/final e resposta.
