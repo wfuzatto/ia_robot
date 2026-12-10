@@ -73,6 +73,29 @@ class MemoryLearningTest {
         assertTrue(excerpt.length <= 48)
     }
 
+    @Test fun stronglyMatchedPersonalHistoryQuestionsQuoteTheOriginalStoryAcrossTheFullJournal() {
+        val exchanges = (0 until 1_000).map { index ->
+            "Conversa $index" to "Assunto sem relação com família ou receitas."
+        }.toMutableList()
+        val story = "Quando eu era criança minha avó me ensinou a fazer pão de queijo em Campinas."
+        exchanges[900] = story to "Resposta vaga do robô."
+        exchanges[1] = "O que minha avo me ensinou a fazer em Campinas" to "Resposta imprecisa."
+
+        val answer = MemoryLearning.recallStory(
+            "O que minha avo me ensinou a fazer em Campinas?",
+            exchanges
+        )
+
+        assertEquals("Achei no nosso diário: “$story”.", answer)
+    }
+
+    @Test fun storyRecallRequiresPersonalIntentAndAtLeastTwoMatchingDetails() {
+        val story = "Minha avó me ensinou a fazer pão de queijo em Campinas."
+
+        assertEquals(null, MemoryLearning.recallStory("Como fazer pão de queijo em Campinas?", listOf(story to "")))
+        assertEquals(null, MemoryLearning.recallStory("O que minha avó disse?", listOf(story to "")))
+    }
+
     @Test fun directPersonalQuestionsUseSavedFactsWithoutDependingOnTheLlm() {
         val facts = mapOf("nome" to "Ana", "cidade" to "Santos", "mãe" to "Lúcia", "gostos" to "samba")
 

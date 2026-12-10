@@ -81,6 +81,31 @@ object MemoryLearning {
         return selectedIndices.sortedDescending().map { newestFirst[it] }
     }
 
+    /** Quote a strongly matched user story for personal-history questions. */
+    fun recallStory(question: String, newestFirst: List<Pair<String, String>>, maxChars: Int = 260): String? {
+        val normalized = normalizePhrase(question)
+        val words = normalized.split(' ').filter { it.isNotBlank() }.toSet()
+        val personalWords = setOf("eu", "me", "mim", "meu", "minha", "meus", "minhas", "comigo")
+        val questionWords = setOf("qual", "quem", "onde", "quando", "como", "lembra")
+        val asksAboutMemory = normalized.contains("o que") || words.any { it in questionWords }
+        if (!asksAboutMemory || words.none { it in personalWords }) return null
+        val terms = searchTerms(question)
+        if (terms.size < 2 || maxChars <= 0) return null
+        val candidate = newestFirst.mapIndexedNotNull { index, exchange ->
+            val source = exchange.first.trim()
+            val sourceNormalized = normalizePhrase(source)
+            val sourceStartsWithQuestion = sourceNormalized.startsWith("o que ") ||
+                listOf("qual ", "quem ", "onde ", "como ").any(sourceNormalized::startsWith)
+            if (source.endsWith("?") || sourceStartsWithQuestion) return@mapIndexedNotNull null
+            val matches = searchTerms(source).intersect(terms).size
+            if (matches >= 2) Triple(index, source, matches) else null
+        }.sortedWith(compareByDescending<Triple<Int, String, Int>> { it.third }.thenBy { it.first })
+            .firstOrNull() ?: return null
+        val excerpt = excerptAround(candidate.second, terms, maxChars)
+        if (excerpt.isBlank()) return null
+        return "Achei no nosso diário: “$excerpt”."
+    }
+
     /** Keep the part of a long remembered story that matches the current question. */
     fun excerptAround(text: String, terms: Set<String>, maxChars: Int = 88): String {
         if (maxChars <= 0 || text.isEmpty()) return ""
@@ -267,6 +292,15 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
             while (c.moveToNext()) facts[c.getString(0)] = c.getString(1)
         }
         return MemoryFactAnswers.answer(question, facts)
+    }
+
+    /** Return a grounded quote when a personal-history question strongly matches an old user message. */
+    fun recalledStoryReply(question: String): String? {
+        val rows = mutableListOf<Pair<String, String>>()
+        readableDatabase.rawQuery("SELECT question, answer FROM conversations ORDER BY _id DESC LIMIT 1000", null).use { c ->
+            while (c.moveToNext()) rows += c.getString(0) to c.getString(1)
+        }
+        return MemoryLearning.recallStory(question, rows)
     }
 
     /** Return a few recent or keyword-relevant exchanges, bounded for the small on-device model. */

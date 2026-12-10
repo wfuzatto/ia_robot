@@ -581,6 +581,12 @@ class MainActivity : ComponentActivity() {
             setResponse(rememberedAnswer); status.text="Lembrei de você · memória local"
             face.expression=Expression.HAPPY; speak(rememberedAnswer); return
         }
+        localMemory.recalledStoryReply(q)?.let { rememberedStory ->
+            companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
+            localMemory.remember(q, rememberedStory)
+            setResponse(rememberedStory); status.text="Achei uma lembrança no diário local"
+            face.expression=Expression.HAPPY; speak(rememberedStory); return
+        }
         Behavior.quickReply(q)?.let { quickAnswer ->
             companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
             localMemory.remember(q, quickAnswer)
