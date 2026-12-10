@@ -170,7 +170,8 @@
 
 ### CI e instalação no Moto G06 — Preview 0.1.61 — 2026-12-10
 - GitHub Actions [run 48587092379](https://github.com/wfuzatto/ia_robot/actions/runs/48587092379) passou em `:app:testDebugUnitTest`, `:app:assembleRelease` e todas as variantes Preview. Artefato `16424432272`.
-- Instalado como `br.com.iarobot.preview161`, versão `0.1.61-preview-0.1.61`. O Preview 0.1.60 foi parado sem desinstalar nem apagar seu GGUF ou dados; o `.preview161` é uma instalação nova, ainda sem GGUF.
+- Instalado como `br.com.iarobot.preview161`, versão `0.1.61-preview-0.1.61`. O Preview 0.1.60 foi parado sem desinstalar nem apagar seu GGUF ou dados; a instalação inicial do `.preview161` estava sem GGUF.
+- O GGUF `Qwen3-0.6B-Q4_K_M.gguf` (462 MB), já presente em Downloads do Moto, foi importado no `.preview161`. Após `am force-stop` e nova abertura, o modelo carregou automaticamente; PSS de 980 MB.
 - Vosk ficou pronto e `RECORD_AUDIO` permaneceu ativo; **Falar** abriu a janela manual de 15 s e expirou de volta ao standby mantendo a escuta.
 - **Dados** indicou nível ambiente de 0,04%, pico de 5 s de 0,04% e nenhuma hipótese enquanto não havia fala humana. A reprodução sintética no PC não alterou o nível nem gerou hipótese, portanto não validou a rota acústica.
 - O usuário havia reportado que um Preview anterior não respondeu às chamadas. Na verificação do `.preview161` ainda falta uma chamada humana próxima ao Moto para confirmar nível durante a fala, hipótese parcial/final e resposta.
