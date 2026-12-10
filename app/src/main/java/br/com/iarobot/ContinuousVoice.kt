@@ -198,7 +198,7 @@ class ContinuousVoice(context: Context, private val listener: Listener) {
                 reopenModel = null
                 if (requested && !closed && waitingModel != null) startCapture(waitingModel)
             }
-        }, CAPTURE_REOPEN_DELAY_MS, CAPTURE_REOPEN_TOKEN)
+        }, CAPTURE_REOPEN_TOKEN, CAPTURE_REOPEN_DELAY_MS)
     }
 
     private fun fail(message: String, generation: Long) {
