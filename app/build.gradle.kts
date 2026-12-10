@@ -91,6 +91,15 @@ android {
             signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
                 else signingConfigs.getByName("debug")
         }
+        create("previewVoiceReset") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview169"
+            versionCode = 70
+            versionName = "0.1.69-preview"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Preview 0.1.69"
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug")
+        }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -104,6 +113,7 @@ dependencies {
     implementation("com.alphacephei:vosk-android:0.3.75")
     testImplementation("junit:junit:4.13.2")
 }
+
 
 
 
