@@ -94,8 +94,7 @@ android {
         create("previewVoiceReset") {
             initWith(getByName("release"))
             applicationIdSuffix = ".preview169"
-            versionCode = 70
-            versionName = "0.1.69-preview"
+            versionNameSuffix = "-voice-reset"
             manifestPlaceholders["applicationLabel"] = "IA Robot · Preview 0.1.69"
             signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
                 else signingConfigs.getByName("debug")
@@ -104,6 +103,16 @@ android {
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
+}
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        if (variant.name == "previewVoiceReset") {
+            variant.outputs.forEach { output ->
+                output.versionCode.set(70)
+                output.versionName.set("0.1.69-preview")
+            }
+        }
+    }
 }
 dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
