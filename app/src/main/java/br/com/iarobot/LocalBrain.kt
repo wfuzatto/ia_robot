@@ -51,7 +51,7 @@ class LocalBrain {
             onText(out.toString("UTF-8"))
         }
         return try {
-            val tokens = generateNative(prompt.toByteArray(Charsets.UTF_8), 2, 512, 48)
+            val tokens = generateNative(prompt.toByteArray(Charsets.UTF_8), threads.coerceIn(1, 2), 512, 48)
             Result(out.toString("UTF-8"),tokens,first,SystemClock.elapsedRealtime()-start)
         } finally { callback=null }
     }

@@ -76,3 +76,8 @@
 - Os logs dos builds GitHub Actions #46, #50 e #51 mostram os campos da chave de assinatura vazios. O fallback de debug assina cada APK com uma chave temporária do runner; uma instalação de outro build pode ser recusada pelo Android.
 - Antes de guardar novos dados no pacote `br.com.iarobot.previewsafe`, configurar os quatro secrets `IA_ROBOT_RELEASE_KEYSTORE_BASE64`, `IA_ROBOT_RELEASE_STORE_PASSWORD`, `IA_ROBOT_RELEASE_KEY_ALIAS` e `IA_ROBOT_RELEASE_KEY_PASSWORD` com uma chave permanente. Não registrar nem imprimir os valores nos logs.
 
+## Otimização ARM — Preview 0.1.40
+- O `/proc/cpuinfo` do Moto G06 mostra `asimddp` e `asimdhp` nos oito núcleos (seis Cortex-A55 e dois Cortex-A75). O build para este aparelho fixa `armv8.2-a+dotprod+fp16`, mantendo CPU e GPU desligada; verificar com benchmark após instalar.
+- A chamada Kotlin agora encaminha explicitamente o limite de uma ou duas threads ao JNI. A geração usa duas threads no app, o prompt usa quatro, o contexto permanece em 512 tokens e a saída em no máximo 48 tokens.
+- Repetir o benchmark no Preview 0.1.40 carregando o mesmo GGUF e comparar TTFT, tokens/segundo, temperatura e RAM com os números anteriores. Se aparecer `SIGILL` em outro aparelho ARM64, o APK foi compilado especificamente para as extensões do G06 e não deve ser usado nesse aparelho.
+

@@ -37,7 +37,8 @@ extern "C" JNIEXPORT jint JNICALL Java_br_com_iarobot_LocalBrain_generateNative(
     if (!model) { fail(env,"Importe um modelo primeiro."); return 0; }
     auto p = llama_context_default_params();
     p.n_ctx = context; p.n_batch = 128; p.n_ubatch = 128;
-    p.n_threads = 2; p.n_threads_batch = 4;
+    p.n_threads = std::clamp(static_cast<int>(threads), 1, 2);
+    p.n_threads_batch = 4;
     std::unique_ptr<llama_context, decltype(&llama_free)> ctx(llama_init_from_model(model,p), llama_free);
     if (!ctx) { fail(env,"Memória insuficiente para contexto."); return 0; }
     const auto* vocab = llama_model_get_vocab(model);
