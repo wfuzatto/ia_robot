@@ -15,8 +15,16 @@ object MemoryLearning {
         "trabalho" to Regex("(?i)(?:eu trabalho como|trabalho como|eu trabalho em|trabalho em)\\s+([^,;.!?\\n]{2,80})"),
         "gostos" to Regex("(?i)(?:eu gosto de|gosto de|eu adoro|adoro)\\s+([^,;.!?\\n]{2,96})"),
         "preferência" to Regex("(?i)(?:eu prefiro|prefiro)\\s+([^,;.!?\\n]{2,96})"),
-        "pet" to Regex("(?i)(?:meu cachorro se chama|meu cachorro chama|meu gato se chama|meu gato chama|meu pet se chama)\\s+([^,;.!?\\n]{2,64})"),
-        "família" to Regex("(?i)(?:meu filho se chama|minha filha se chama|meu marido se chama|minha esposa se chama)\\s+([^,;.!?\\n]{2,64})")
+        "pet" to Regex("(?i)(?:meu|minha) (?:cachorro|cachorra|gato|gata|pet|papagaio|calopsita) (?:se chama|chama)\\s+([^,;.!?\\n]{2,64})"),
+        "mãe" to Regex("(?i)minha mãe (?:se chama|chama|é)\\s+([^,;.!?\\n]{2,64})"),
+        "pai" to Regex("(?i)meu pai (?:se chama|chama|é)\\s+([^,;.!?\\n]{2,64})"),
+        "irmão" to Regex("(?i)meu irmão (?:se chama|chama|é)\\s+([^,;.!?\\n]{2,64})"),
+        "irmã" to Regex("(?i)minha irmã (?:se chama|chama|é)\\s+([^,;.!?\\n]{2,64})"),
+        "filho" to Regex("(?i)meu filho (?:se chama|chama|é)\\s+([^,;.!?\\n]{2,64})"),
+        "filha" to Regex("(?i)minha filha (?:se chama|chama|é)\\s+([^,;.!?\\n]{2,64})"),
+        "parceiro" to Regex("(?i)(?:meu marido|minha esposa|minha companheira|meu companheiro) (?:se chama|chama|é)\\s+([^,;.!?\\n]{2,64})"),
+        "avó" to Regex("(?i)minha avó (?:se chama|chama|é)\\s+([^,;.!?\\n]{2,64})"),
+        "avô" to Regex("(?i)meu avô (?:se chama|chama|é)\\s+([^,;.!?\\n]{2,64})")
     )
     private val catchphrasePattern = Regex(
         "(?i)(?:quando|se) eu (?:disser|falar)\\s+['\"“]?([^,'\".!?\\n]{2,80})['\"”]?\\s*,?\\s*(?:você\\s+)?(?:responda(?:\\s+com)?|diga|fale)\\s+['\"“]?([^.!?\\n]{1,120})"
@@ -116,9 +124,9 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
 
     /** Return a few recent or keyword-relevant exchanges, bounded for the small on-device model. */
     fun contextFor(question: String, maxChars: Int = 420): String {
-        val facts = mutableListOf<String>()
-        readableDatabase.rawQuery("SELECT fact_key, fact_value FROM memory_facts ORDER BY updated DESC LIMIT 7", null).use { c ->
-            while (c.moveToNext()) facts += "${c.getString(0)}: ${c.getString(1)}"
+        val facts = mutableListOf<Pair<String, String>>()
+        readableDatabase.rawQuery("SELECT fact_key, fact_value FROM memory_facts ORDER BY updated DESC LIMIT 32", null).use { c ->
+            while (c.moveToNext()) facts += c.getString(0) to c.getString(1)
         }
         val catchphrases = mutableListOf<String>()
         readableDatabase.rawQuery("SELECT trigger_text, reply_text FROM memory_catchphrases ORDER BY updated DESC LIMIT 3", null).use { c ->
@@ -128,18 +136,19 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
         readableDatabase.rawQuery("SELECT question, answer FROM conversations ORDER BY _id DESC LIMIT 500", null).use { c ->
             while (c.moveToNext()) rows += c.getString(0) to c.getString(1)
         }
-        if (rows.isEmpty() && facts.isEmpty() && catchphrases.isEmpty()) return ""
         val stop = setOf("para", "como", "qual", "quais", "quando", "onde", "porque", "isso", "essa", "esse", "uma", "umas", "uns", "que", "com", "dos", "das", "por", "mais", "meu", "minha", "seu", "sua", "voce", "voces", "sobre", "quero", "pode", "fazer")
         fun words(text: String) = Regex("[\\p{L}\\p{N}]{3,}").findAll(text.lowercase())
             .map { it.value }.filterNot { it in stop }.toSet()
         val terms = words(question)
+        if (rows.isEmpty() && facts.isEmpty() && catchphrases.isEmpty()) return ""
         val recent = rows.take(2)
         val relevant = if (terms.isEmpty()) emptyList() else rows.drop(2)
             .mapIndexed { index, row -> row to (words(row.first + " " + row.second).intersect(terms).size * 100 - index) }
             .filter { it.second > 0 }.sortedByDescending { it.second }.take(2).map { it.first }
         val selected = (relevant + recent).distinct().reversed()
-        val rememberedFacts = if (facts.isEmpty()) "" else "Fatos lembrados: " + facts.take(3)
-            .joinToString("; ") { fact -> fact.take(80) }.take(240)
+        val rememberedFacts = if (facts.isEmpty()) "" else "Fatos lembrados: " + facts
+            .sortedByDescending { (key, value) -> words("$key $value").intersect(terms).size }
+            .take(3).joinToString("; ") { (key, value) -> "$key: $value".take(80) }.take(240)
         val rememberedCatchphrases = if (catchphrases.isEmpty()) "" else "Bordões aprendidos: " + catchphrases.joinToString("; ").take(140)
         val remembered = listOf(rememberedFacts, rememberedCatchphrases).filter { it.isNotBlank() }.joinToString("\n")
         val exchanges = selected.joinToString("\n") { (q, a) ->
@@ -159,5 +168,28 @@ class LocalMemory(context: Context) : SQLiteOpenHelper(context, "robot-memory.db
             writableDatabase.delete("memory_catchphrases", null, null)
             writableDatabase.setTransactionSuccessful()
         } finally { writableDatabase.endTransaction() }
+    }
+
+    /** A user-facing view of durable facts and learned catchphrases; raw conversations stay private. */
+    fun learnedSummary(): String {
+        val facts = mutableListOf<String>()
+        readableDatabase.rawQuery("SELECT fact_key, fact_value FROM memory_facts ORDER BY updated DESC LIMIT 12", null).use { c ->
+            while (c.moveToNext()) facts += "• ${c.getString(0)}: ${c.getString(1)}"
+        }
+        val catchphrases = mutableListOf<String>()
+        readableDatabase.rawQuery("SELECT trigger_text, reply_text FROM memory_catchphrases ORDER BY updated DESC LIMIT 12", null).use { c ->
+            while (c.moveToNext()) catchphrases += "• ‘${c.getString(0)}’ → ‘${c.getString(1)}’"
+        }
+        val conversationCount = readableDatabase.rawQuery("SELECT COUNT(*) FROM conversations", null).use { c ->
+            if (c.moveToFirst()) c.getInt(0) else 0
+        }
+        val sections = listOfNotNull(
+            "Diário local: $conversationCount conversa(s) guardada(s).",
+            facts.takeIf { it.isNotEmpty() }?.joinToString("\n", prefix = "Fatos que aprendi:\n"),
+            catchphrases.takeIf { it.isNotEmpty() }?.joinToString("\n", prefix = "Bordões:\n")
+        )
+        return if (facts.isEmpty() && catchphrases.isEmpty() && conversationCount == 0) {
+            "Ainda não guardei fatos nem bordões. As conversas do modo IA ficam só neste aparelho."
+        } else sections.joinToString("\n\n")
     }
 }

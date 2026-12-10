@@ -40,6 +40,11 @@ class BehaviorTest {
         assertNull(Behavior.commandForListening("a conversa me faz rir","Nilo",false))
         assertNull(Behavior.commandForListening("em deixa a janela aberta","Nilo",false))
     }
+    @Test fun targetWakePhraseRoutesToAnImmediateJoke() {
+        val command = Behavior.commandForListening("Ei, Nilo, me faz rir","Nilo",false)
+        assertEquals("me faz rir",command)
+        assertTrue(Behavior.quickReply(command!!)!!.isNotBlank())
+    }
     @Test fun jokesHaveAnImmediateOfflineReplyWhileTheModelLoads() {
         assertTrue(Behavior.quickReply("Nilo, conta uma piada curta")!!.isNotBlank())
         assertTrue(Behavior.quickReply("me conta uma piada")!!.isNotBlank())

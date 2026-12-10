@@ -584,6 +584,7 @@ class MainActivity : ComponentActivity() {
         if(!prefs.getBoolean("llmEnabled",true)) {
             val answer=Behavior.scriptedReply(q)
             companion.conversation(SystemClock.uptimeMillis()); persistDailyMood()
+            localMemory.remember(q,answer)
             setResponse(answer); status.text="Resposta programada · LLM desligada"
             face.expression=Expression.HAPPY; speak(answer); return
         }
@@ -906,6 +907,13 @@ class MainActivity : ComponentActivity() {
         layout.addView(name);layout.addView(style);layout.addView(memory)
         layout.addView(TextView(this).apply { text="Conversas, fatos e bordões que eu aprender ficam só neste aparelho. Apagar o histórico também apaga esses aprendizados."; setPadding(0,dp(8),0,dp(8)) })
         layout.addView(Button(this).apply {
+            text="Ver o que aprendi"; isAllCaps=false
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity).setTitle("Memória local do Nilo")
+                    .setMessage(localMemory.learnedSummary()).setPositiveButton("Fechar",null).show()
+            }
+        })
+        layout.addView(Button(this).apply {
             text="Apagar histórico de conversas"; isAllCaps=false
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity).setMessage("Apagar todas as conversas salvas neste aparelho?")
@@ -916,7 +924,8 @@ class MainActivity : ComponentActivity() {
             }
         })
         layout.addView(TextView(this).apply { text="CPU: 2 threads para resposta e 4 no prompt"; setPadding(0,dp(6),0,dp(6)) });layout.addView(llm);layout.addView(prefix)
-        AlertDialog.Builder(this).setTitle("Configuração local").setView(layout)
+        val settingsScroll=ScrollView(this).apply { addView(layout) }
+        AlertDialog.Builder(this).setTitle("Configuração local").setView(settingsScroll)
             .setNegativeButton("Cancelar",null).setNeutralButton("Limpar memória"){_,_->prefs.edit().remove("memory").apply()}
             .setPositiveButton("Salvar"){_,_->
                 prefs.edit().putString("name",name.text.toString().take(32)).putString("style",style.text.toString().take(180))

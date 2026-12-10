@@ -17,6 +17,13 @@ class MemoryLearningTest {
         assertTrue(MemoryLearning.extract("Conte uma piada sobre um gato").isEmpty())
     }
 
+    @Test fun learnsFamilyAndDifferentPetNamesFromLifeStories() {
+        val facts = MemoryLearning.extract("Minha mãe se chama Lúcia. Meu irmão é Caio. Minha gata chama Pipoca.")
+        assertEquals("Lúcia", facts.first { it.key == "mãe" }.value)
+        assertEquals("Caio", facts.first { it.key == "irmão" }.value)
+        assertEquals("Pipoca", facts.first { it.key == "pet" }.value)
+    }
+
     @Test fun learnsExplicitCallAndResponseCatchphrases() {
         val phrase = MemoryLearning.extractCatchphrase("""Quando eu disser "banana", responda "macaco".""")
         assertEquals("banana", phrase?.trigger)
