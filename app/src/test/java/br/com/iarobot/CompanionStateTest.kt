@@ -61,7 +61,7 @@ class CompanionStateTest {
     }
 
     @Test fun dailyAngryLabelDoesNotLockFaceIntoAngryExpression() {
-        val state=CompanionState(0,initialDailyMood=10)
+        val state=CompanionState(0,initialDailyMood=10,initialAnnoyances=11)
         state.insult(1_000)
         val afterExpiry=state.view(11_000,false)
         assertEquals("Bravo",state.dailyView().label)
