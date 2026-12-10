@@ -158,14 +158,19 @@
 - Reproduzir a amostra sintética nos alto-falantes do PC enquanto o Moto escutava gerou transcrições incorretas (“ano novo”, “leiam”/“mim”) e não uma resposta. O RMS já estava em 0% quando os dados foram consultados; a posição do telefone e a qualidade da rota PC → microfone não foram medidas.
 - O Preview 0.1.60 também cobre por teste unitário a janela de pico de cinco segundos e a rota da transcrição “nilo me faz rir”. Ainda falta uma pessoa dizer a chamada perto do Moto G06 para confirmar reconhecimento e resposta no uso real.
 
+### CI e instalação no Moto G06 — Preview 0.1.60 — 2026-12-10
+- GitHub Actions run [48581320769](https://github.com/wfuzatto/ia_robot/actions/runs/48581320769) passou em testes unitários, Release e nas variantes Preview. Artefato `16422127336`.
+- Instalado como `br.com.iarobot.preview160`, versão `0.1.60-preview-0.1.60`, ao lado do `.preview159` (forçado a parar sem apagar dados). O GGUF de 462 MB foi importado e, após encerrar e reabrir o processo, carregou automaticamente; PSS observado em cerca de 980 MB.
+- A sessão de voz do `.preview160` permaneceu ativa e `silenced:false`. Na reprodução seguinte pelo PC, **Dados** mostrou nível atual 0%, pico de 5 s 0% e nenhuma hipótese; essa fonte não levou som ao microfone nessa tentativa. Não é validação acústica humana.
+
 ## Medidor acústico e escuta manual — Preview 0.1.61
 - O nível agora agrega os blocos de áudio de cada segundo inteiro; o painel preserva duas casas decimais, em vez de arredondar qualquer sinal abaixo de 1% para zero. A janela **Falar** passa a aceitar uma frase direta por até 15 segundos depois que a captura estiver pronta.
 - O medidor mantém somente soma dos quadrados, contagem de amostras e nível por segundo; nenhum áudio PCM é salvo ou mantido entre janelas de cálculo. O pico diagnóstico continua restrito aos cinco segundos recentes.
 - Esta alteração torna o sinal baixo/curto mais visível, mas ainda é necessário dizer “Ei, Nilo, me faz rir” perto do Moto G06, confirmar uma hipótese parcial/final e ouvir a resposta. Estado de captura não valida esse teste.
 
-
-
-
-- GitHub Actions run [48581320769](https://github.com/wfuzatto/ia_robot/actions/runs/48581320769) passou em testes unitários, Release e nas variantes Preview. Artefato `16422127336`.
-- Instalado como `br.com.iarobot.preview160`, versão `0.1.60-preview-0.1.60`, ao lado do `.preview159` (forçado a parar sem apagar dados). O GGUF de 462 MB foi importado e, após encerrar e reabrir o processo, carregou automaticamente; PSS observado em cerca de 980 MB.
-- A sessão de voz do `.preview160` permaneceu ativa e `silenced:false`. Na reprodução seguinte pelo PC, **Dados** mostrou nível atual 0%, pico de 5 s 0% e nenhuma hipótese; essa fonte não levou som ao microfone nessa tentativa. Não é validação acústica humana.
+### CI e instalação no Moto G06 — Preview 0.1.61 — 2026-12-10
+- GitHub Actions [run 48587092379](https://github.com/wfuzatto/ia_robot/actions/runs/48587092379) passou em `:app:testDebugUnitTest`, `:app:assembleRelease` e todas as variantes Preview. Artefato `16424432272`.
+- Instalado como `br.com.iarobot.preview161`, versão `0.1.61-preview-0.1.61`. O Preview 0.1.60 foi parado sem desinstalar nem apagar seu GGUF ou dados; o `.preview161` é uma instalação nova, ainda sem GGUF.
+- Vosk ficou pronto e `RECORD_AUDIO` permaneceu ativo; **Falar** abriu a janela manual de 15 s e expirou de volta ao standby mantendo a escuta.
+- **Dados** indicou nível ambiente de 0,04%, pico de 5 s de 0,04% e nenhuma hipótese enquanto não havia fala humana. A reprodução sintética no PC não alterou o nível nem gerou hipótese, portanto não validou a rota acústica.
+- O usuário havia reportado que um Preview anterior não respondeu às chamadas. Na verificação do `.preview161` ainda falta uma chamada humana próxima ao Moto para confirmar nível durante a fala, hipótese parcial/final e resposta.
