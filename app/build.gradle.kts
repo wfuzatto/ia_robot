@@ -99,6 +99,14 @@ android {
             signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
                 else signingConfigs.getByName("debug")
         }
+        create("previewVoiceGain") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview170"
+            versionNameSuffix = "-voice-gain"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Preview 0.1.70"
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug")
+        }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -110,6 +118,12 @@ androidComponents {
             variant.outputs.forEach { output ->
                 output.versionCode.set(70)
                 output.versionName.set("0.1.69-preview")
+            }
+        }
+        if (variant.name == "previewVoiceGain") {
+            variant.outputs.forEach { output ->
+                output.versionCode.set(71)
+                output.versionName.set("0.1.70-preview")
             }
         }
     }

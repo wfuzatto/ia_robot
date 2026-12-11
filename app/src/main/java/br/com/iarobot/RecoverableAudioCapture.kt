@@ -3,6 +3,8 @@ package br.com.iarobot
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AudioEffect
+import android.media.audiofx.AutomaticGainControl
 import android.os.SystemClock
 import org.vosk.Recognizer
 import java.io.IOException
@@ -13,6 +15,7 @@ internal class RecoverableAudioCapture private constructor(
     private val recorder: AudioRecord,
     private val recognizer: Recognizer,
     private val bufferSamples: Int,
+    private val automaticGainControl: AutomaticGainControl?,
     private val onFinal: (String) -> Unit,
     private val onPartial: (String) -> Unit,
     private val onHeartbeat: (Double) -> Unit,
@@ -24,6 +27,7 @@ internal class RecoverableAudioCapture private constructor(
     private val pendingRecognizerReset = VoiceRecognizerResetSignal()
     private val recorderReleased = AtomicBoolean(false)
     private val recognizerClosed = AtomicBoolean(false)
+    private val gainControlReleased = AtomicBoolean(false)
 
     val isActive: Boolean get() = running && worker?.isAlive == true
     val isAlive: Boolean get() = worker?.isAlive == true
@@ -132,6 +136,7 @@ internal class RecoverableAudioCapture private constructor(
 
     private fun releaseResources() {
         stopRecorder()
+        if (gainControlReleased.compareAndSet(false, true)) runCatching { automaticGainControl?.release() }
         releaseRecorder()
         closeRecognizer()
     }
@@ -170,10 +175,49 @@ internal class RecoverableAudioCapture private constructor(
                 recorder.release()
                 throw IOException("O Android não conseguiu inicializar o microfone.")
             }
+            val automaticGainControl = attachAutomaticGainControl(recorder)
             return RecoverableAudioCapture(
-                recorder, recognizer, bufferSamples,
+                recorder, recognizer, bufferSamples, automaticGainControl,
                 onFinal, onPartial, onHeartbeat, onError, onStopped
             )
+        }
+
+        private fun attachAutomaticGainControl(recorder: AudioRecord): AutomaticGainControl? {
+            if (!runCatching { AutomaticGainControl.isAvailable() }.getOrDefault(false)) {
+                AudioCaptureDiagnostics.updateAutomaticGainControlStatus("indisponível neste aparelho")
+                return null
+            }
+            val effect = try {
+                AutomaticGainControl.create(recorder.audioSessionId)
+            } catch (error: Exception) {
+                AudioCaptureDiagnostics.updateAutomaticGainControlStatus(
+                    "erro ao ativar (${error.javaClass.simpleName})"
+                )
+                return null
+            }
+            if (effect == null) {
+                AudioCaptureDiagnostics.updateAutomaticGainControlStatus("disponível, mas não anexado")
+                return null
+            }
+            return try {
+                val wasEnabled = effect.getEnabled()
+                val result = if (wasEnabled) AudioEffect.SUCCESS else effect.setEnabled(true)
+                val enabled = effect.getEnabled()
+                AudioCaptureDiagnostics.updateAutomaticGainControlStatus(
+                    when {
+                        enabled && wasEnabled -> "ativo pelo Android"
+                        enabled && result == AudioEffect.SUCCESS -> "ativado pelo IA Robot"
+                        else -> "disponível, não ativado (código $result)"
+                    }
+                )
+                effect
+            } catch (error: Exception) {
+                runCatching { effect.release() }
+                AudioCaptureDiagnostics.updateAutomaticGainControlStatus(
+                    "erro ao ativar (${error.javaClass.simpleName})"
+                )
+                null
+            }
         }
     }
 }
@@ -251,6 +295,12 @@ internal object AudioCaptureDiagnostics {
         private set
     @Volatile var levelPercent: Double = 0.0
         private set
+    @Volatile var automaticGainControlStatus: String = "não consultado"
+        private set
+
+    fun updateAutomaticGainControlStatus(status: String) {
+        automaticGainControlStatus = status
+    }
 
     fun update(level: Double) {
         val now = System.currentTimeMillis()
