@@ -744,8 +744,10 @@ class MainActivity : ComponentActivity() {
             scheduleDirectListenTimeout()
             voiceRetryDelay=500L
             showTransientReaction("Tô aqui. Manda a boa.")
+            face.expression=Expression.LISTENING
             status.text="Pode falar em até 15 segundos"
-            speak("Tô aqui. Manda a boa.")
+            // Keep Vosk open: TTS here suppresses the command if the user says it after the wake word.
+            playCompanionTone()
         } else { voiceRetryDelay=500L; ask(command) }
     }
     private fun scheduleListen(delay:Long=voiceRetryDelay) {
