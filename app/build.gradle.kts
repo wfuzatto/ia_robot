@@ -101,9 +101,9 @@ android {
         }
         create("previewSoftwareGain") {
             initWith(getByName("release"))
-            applicationIdSuffix = ".preview171"
-            versionNameSuffix = "-software-gain"
-            manifestPlaceholders["applicationLabel"] = "IA Robot · Preview 0.1.71"
+            applicationIdSuffix = ".preview172"
+            versionNameSuffix = "-wake-ack"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Preview 0.1.72"
             signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
                 else signingConfigs.getByName("debug")
         }
@@ -130,8 +130,8 @@ androidComponents {
         }
         if (variant.name == "previewSoftwareGain") {
             variant.outputs.forEach { output ->
-                output.versionCode.set(72)
-                output.versionName.set("0.1.71-preview")
+                output.versionCode.set(73)
+                output.versionName.set("0.1.72-preview")
             }
         }
         if (variant.name == "previewVoiceGain") {
