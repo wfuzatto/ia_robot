@@ -99,6 +99,14 @@ android {
             signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
                 else signingConfigs.getByName("debug")
         }
+        create("previewSoftwareGain") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview171"
+            versionNameSuffix = "-software-gain"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Preview 0.1.71"
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug")
+        }
         create("previewVoiceGain") {
             initWith(getByName("release"))
             applicationIdSuffix = ".preview170"
@@ -118,6 +126,12 @@ androidComponents {
             variant.outputs.forEach { output ->
                 output.versionCode.set(70)
                 output.versionName.set("0.1.69-preview")
+            }
+        }
+        if (variant.name == "previewSoftwareGain") {
+            variant.outputs.forEach { output ->
+                output.versionCode.set(72)
+                output.versionName.set("0.1.71-preview")
             }
         }
         if (variant.name == "previewVoiceGain") {

@@ -79,6 +79,7 @@ internal class RecoverableAudioCapture private constructor(
         try {
             val buffer = ShortArray(bufferSamples)
             val meter = AudioRmsAccumulator()
+            val adaptiveGain = if (automaticGainControl == null) AdaptivePcmGain() else null
             var lastHeartbeatAt = SystemClock.elapsedRealtime()
             var lastAudioAt = SystemClock.elapsedRealtime()
             while (running) {
@@ -100,6 +101,9 @@ internal class RecoverableAudioCapture private constructor(
                     meter.reset()
                 }
                 pendingRecognizerReset.consume { recognizer.reset() }
+                adaptiveGain?.let { gain ->
+                    AudioCaptureDiagnostics.updateSoftwareGain(gain.process(buffer, count))
+                }
                 if (recognizer.acceptWaveForm(buffer, count)) onFinal(recognizer.result)
                 else onPartial(recognizer.partialResult)
             }
@@ -176,6 +180,10 @@ internal class RecoverableAudioCapture private constructor(
                 throw IOException("O Android não conseguiu inicializar o microfone.")
             }
             val automaticGainControl = attachAutomaticGainControl(recorder)
+            AudioCaptureDiagnostics.updateSoftwareGainStatus(
+                if (automaticGainControl == null) "ativo · AGC Android indisponível"
+                else "desativado · AGC Android ativo"
+            )
             return RecoverableAudioCapture(
                 recorder, recognizer, bufferSamples, automaticGainControl,
                 onFinal, onPartial, onHeartbeat, onError, onStopped
@@ -287,6 +295,30 @@ internal class AudioPeakWindow(private val windowMs: Long = 5_000L) {
     }
 }
 
+/** Keeps recent adaptive-gain metadata; PCM samples are never retained. */
+internal class AudioGainWindow(private val windowMs: Long = 5_000L) {
+    private data class Sample(val atElapsedMs: Long, val factor: Double)
+    private val samples = java.util.ArrayDeque<Sample>()
+
+    @Synchronized fun record(factor: Double, atElapsedMs: Long) {
+        prune(atElapsedMs)
+        samples.addLast(Sample(atElapsedMs, factor.coerceAtLeast(1.0)))
+    }
+
+    @Synchronized fun recentPeak(nowElapsedMs: Long): Double {
+        prune(nowElapsedMs)
+        var peak = 1.0
+        for (sample in samples) peak = maxOf(peak, sample.factor)
+        return peak
+    }
+
+    private fun prune(nowElapsedMs: Long) {
+        while (samples.isNotEmpty() && nowElapsedMs - samples.peekFirst().atElapsedMs > windowMs) {
+            samples.removeFirst()
+        }
+    }
+}
+
 /** Keeps recent signal-meter metadata only; no audio or transcript is retained here. */
 internal object AudioCaptureDiagnostics {
     private val peakWindow = AudioPeakWindow()
@@ -297,10 +329,28 @@ internal object AudioCaptureDiagnostics {
         private set
     @Volatile var automaticGainControlStatus: String = "não consultado"
         private set
+    @Volatile var softwareGainStatus: String = "não consultado"
+        private set
+    @Volatile var softwareGainFactor: Double = 1.0
+        private set
+    private val softwareGainPeakWindow = AudioGainWindow()
 
     fun updateAutomaticGainControlStatus(status: String) {
         automaticGainControlStatus = status
     }
+
+    fun updateSoftwareGainStatus(status: String) {
+        softwareGainStatus = status
+    }
+
+    fun updateSoftwareGain(factor: Double) {
+        val safeFactor = factor.coerceAtLeast(1.0)
+        softwareGainFactor = safeFactor
+        softwareGainPeakWindow.record(safeFactor, SystemClock.elapsedRealtime())
+    }
+
+    fun recentSoftwareGainPeak(nowElapsedMs: Long = SystemClock.elapsedRealtime()): Double =
+        softwareGainPeakWindow.recentPeak(nowElapsedMs)
 
     fun update(level: Double) {
         val now = System.currentTimeMillis()
