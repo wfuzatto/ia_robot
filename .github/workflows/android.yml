@@ -75,9 +75,9 @@ jobs:
             app/build/outputs/apk/previewSoftwareGain/app-previewSoftwareGain.apk
           if-no-files-found: error
 
-      - name: Upload Preview 0.1.71 for device testing
+      - name: Upload Preview 0.1.72 for device testing
         uses: actions/upload-artifact@v4
         with:
-          name: ia-robot-preview-0.1.71
+          name: ia-robot-preview-0.1.72
           path: app/build/outputs/apk/previewSoftwareGain/app-previewSoftwareGain.apk
           if-no-files-found: error
