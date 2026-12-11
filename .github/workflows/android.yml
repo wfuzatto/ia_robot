@@ -53,7 +53,7 @@ jobs:
             printf '%s' "$IA_ROBOT_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
             echo "IA_ROBOT_RELEASE_STORE_FILE=$KEYSTORE" >> "$GITHUB_ENV"
           fi
-      - run: gradle --no-daemon :app:testDebugUnitTest :app:assembleRelease :app:assemblePreview :app:assemblePreviewSafe :app:assemblePreviewCurrent
+      - run: gradle --no-daemon :app:testDebugUnitTest :app:assembleRelease :app:assemblePreview :app:assemblePreviewSafe :app:assemblePreviewCurrent :app:assemblePreviewFaceReset :app:assemblePreviewModes :app:assemblePreviewModesVoice :app:assemblePreviewModesVoice168 :app:assemblePreviewVoiceReset :app:assemblePreviewVoiceGain :app:assemblePreviewSoftwareGain
         env:
           IA_ROBOT_RELEASE_STORE_PASSWORD: ${{ secrets.IA_ROBOT_RELEASE_STORE_PASSWORD }}
           IA_ROBOT_RELEASE_KEY_ALIAS: ${{ secrets.IA_ROBOT_RELEASE_KEY_ALIAS }}
@@ -66,4 +66,18 @@ jobs:
             app/build/outputs/apk/preview/app-preview.apk
             app/build/outputs/apk/previewSafe/app-previewSafe.apk
             app/build/outputs/apk/previewCurrent/app-previewCurrent.apk
+            app/build/outputs/apk/previewFaceReset/app-previewFaceReset.apk
+            app/build/outputs/apk/previewModes/app-previewModes.apk
+            app/build/outputs/apk/previewModesVoice/app-previewModesVoice.apk
+            app/build/outputs/apk/previewModesVoice168/app-previewModesVoice168.apk
+            app/build/outputs/apk/previewVoiceReset/app-previewVoiceReset.apk
+            app/build/outputs/apk/previewVoiceGain/app-previewVoiceGain.apk
+            app/build/outputs/apk/previewSoftwareGain/app-previewSoftwareGain.apk
+          if-no-files-found: error
+
+      - name: Upload Preview 0.1.72 for device testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: ia-robot-preview-0.1.72
+          path: app/build/outputs/apk/previewSoftwareGain/app-previewSoftwareGain.apk
           if-no-files-found: error

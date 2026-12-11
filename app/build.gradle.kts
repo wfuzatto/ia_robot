@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.iarobot"
         minSdk = 28
         targetSdk = 35
-        versionCode = 43
-        versionName = "0.1.42"
+        versionCode = 69
+        versionName = "0.1.68"
         manifestPlaceholders["applicationLabel"] = "IA Robot"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_shared") } }
@@ -59,10 +59,88 @@ android {
             signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
                 else signingConfigs.getByName("debug")
         }
+        create("previewFaceReset") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".previewfacereset"
+            versionNameSuffix = "-preview-companion"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Face e voz"
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug")
+        }
+        create("previewModes") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".previewmodes"
+            versionNameSuffix = "-preview-modes"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Modos"
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug")
+        }
+        create("previewModesVoice") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview167"
+            versionNameSuffix = "-preview-0.1.67"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Preview 0.1.67"
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug")
+        }
+        create("previewModesVoice168") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview168"
+            versionNameSuffix = "-preview-0.1.68"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Preview 0.1.68"
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug")
+        }
+        create("previewVoiceReset") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview169"
+            versionNameSuffix = "-voice-reset"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Preview 0.1.69"
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug")
+        }
+        create("previewSoftwareGain") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview172"
+            versionNameSuffix = "-wake-ack"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Preview 0.1.72"
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug")
+        }
+        create("previewVoiceGain") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview170"
+            versionNameSuffix = "-voice-gain"
+            manifestPlaceholders["applicationLabel"] = "IA Robot · Preview 0.1.70"
+            signingConfig = if (hasStableReleaseKey) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug")
+        }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
+}
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        if (variant.name == "previewVoiceReset") {
+            variant.outputs.forEach { output ->
+                output.versionCode.set(70)
+                output.versionName.set("0.1.69-preview")
+            }
+        }
+        if (variant.name == "previewSoftwareGain") {
+            variant.outputs.forEach { output ->
+                output.versionCode.set(73)
+                output.versionName.set("0.1.72-preview")
+            }
+        }
+        if (variant.name == "previewVoiceGain") {
+            variant.outputs.forEach { output ->
+                output.versionCode.set(71)
+                output.versionName.set("0.1.70-preview")
+            }
+        }
+    }
 }
 dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
@@ -72,4 +150,8 @@ dependencies {
     implementation("com.alphacephei:vosk-android:0.3.75")
     testImplementation("junit:junit:4.13.2")
 }
+
+
+
+
 
