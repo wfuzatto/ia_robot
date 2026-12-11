@@ -289,5 +289,6 @@
 
 ### Confirmação da palavra de chamada
 - No teste manual seguinte, o usuário informou que duas chamadas no modo IA não produziram resposta. Sem as leituras de **Dados**, não dá para separar falha de captação/transcrição de falha no tratamento da chamada.
-- Ajuste candidato: ao reconhecer apenas “Ei, Nilo”, o app agora toca um sinal curto em vez de falar por TTS, mantendo o microfone/Vosk ativo para receber o pedido que venha em seguida.
-- **Pendente:** compilar no CI e repetir o teste no Moto G06, observando a última hipótese parcial/final e o nível bruto do microfone.
+- Correção: ao reconhecer apenas “Ei, Nilo”, o app toca um sinal curto em vez de falar por TTS, mantendo o microfone/Vosk ativo para receber o pedido que venha em seguida.
+- O GitHub Actions [run 48691487134](https://github.com/wfuzatto/ia_robot/actions/runs/48691487134) passou. O artefato [Preview 0.1.71](https://github.com/wfuzatto/ia_robot/actions/runs/48691487134) está disponível como `ia-robot-preview-0.1.71`, ID `16477376521`; SHA-256 do ZIP: `60bf70aa1bb9a4a8737f82abf10217ae0bec28bccd0fdc9ed9af2aaa6e32e5d6`.
+- **Pendente:** instalar esta compilação no Moto G06 e repetir a chamada, observando no painel **Dados** a hipótese parcial/final e o nível bruto do microfone.
