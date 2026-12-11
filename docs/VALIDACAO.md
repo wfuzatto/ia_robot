@@ -286,3 +286,8 @@
 - O painel **Dados** confirmou Vosk pronto, captura ativa, microfone não silenciado e sessão `VOICE_RECOGNITION` 16 kHz pelo microfone integrado (`session 18345`). O AGC Android continua indisponível; o ganho digital adaptativo aparece ativo e mostra o fator atual e o pico de cinco segundos. Na leitura após a saudação de despertar, registrou nível bruto de 0,04%, pico bruto de 0,06% e pico de ganho de 7,7×; não havia hipótese parcial/final. Não houve fala humana, então isso não valida a sensibilidade nem a precisão da chamada.
 - Benchmark no Moto: 29 tokens, TTFT 3.114 ms, total 5.354 ms, 12,50 tokens/s; RAM disponível 1.518 MB antes do benchmark, bateria 27 °C e estado térmico 0. A captura permaneceu ativa após importar o modelo; quando expirou a janela de despertar noturno de cinco minutos, a interface voltou a **Dormindo** e a sessão foi liberada, conforme o ciclo de sono configurado.
 - **Pendente:** acordar o aparelho e dizer perto do microfone “Ei, Nilo, me faz rir”; conferir hipótese parcial/final, resposta, fator de ganho e retorno a **Escutando**. A rota acústica continua sem validação humana.
+
+### Confirmação da palavra de chamada
+- No teste manual seguinte, o usuário informou que duas chamadas no modo IA não produziram resposta. Sem as leituras de **Dados**, não dá para separar falha de captação/transcrição de falha no tratamento da chamada.
+- Ajuste candidato: ao reconhecer apenas “Ei, Nilo”, o app agora toca um sinal curto em vez de falar por TTS, mantendo o microfone/Vosk ativo para receber o pedido que venha em seguida.
+- **Pendente:** compilar no CI e repetir o teste no Moto G06, observando a última hipótese parcial/final e o nível bruto do microfone.
