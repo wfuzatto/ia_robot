@@ -292,3 +292,8 @@
 - Correção: ao reconhecer apenas “Ei, Nilo”, o app toca um sinal curto em vez de falar por TTS, mantendo o microfone/Vosk ativo para receber o pedido que venha em seguida.
 - O GitHub Actions [run 48691487134](https://github.com/wfuzatto/ia_robot/actions/runs/48691487134) passou. O artefato [Preview 0.1.71](https://github.com/wfuzatto/ia_robot/actions/runs/48691487134) está disponível como `ia-robot-preview-0.1.71`, ID `16477376521`; SHA-256 do ZIP: `60bf70aa1bb9a4a8737f82abf10217ae0bec28bccd0fdc9ed9af2aaa6e32e5d6`.
 - **Pendente:** instalar esta compilação no Moto G06 e repetir a chamada, observando no painel **Dados** a hipótese parcial/final e o nível bruto do microfone.
+
+### Preview 0.1.72 — validação da chamada em pacote separado
+- A tentativa de instalar o APK `.preview171` atualizado com `adb install -r` foi recusada pelo Android porque a assinatura difere da versão já instalada. O `.preview171` e seus dados foram preservados, sem desinstalação.
+- A variante de teste foi movida para o pacote isolado `br.com.iarobot.preview172` (versionCode 73) para permitir a instalação sem tocar nos dados antigos. O GGUF original permanece em Downloads (`Qwen3-0.6B-Q4_K_M.gguf`); será preciso importá-lo uma vez no novo pacote.
+- **Pendente:** aguardar o CI, instalar o APK `.preview172`, importar o GGUF e validar a resposta falada com o microfone do Moto G06.
