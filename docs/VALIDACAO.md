@@ -294,6 +294,8 @@
 - **Pendente:** instalar esta compilação no Moto G06 e repetir a chamada, observando no painel **Dados** a hipótese parcial/final e o nível bruto do microfone.
 
 ### Preview 0.1.72 — validação da chamada em pacote separado
-- A tentativa de instalar o APK `.preview171` atualizado com `adb install -r` foi recusada pelo Android porque a assinatura difere da versão já instalada. O `.preview171` e seus dados foram preservados, sem desinstalação.
-- A variante de teste foi movida para o pacote isolado `br.com.iarobot.preview172` (versionCode 73) para permitir a instalação sem tocar nos dados antigos. O GGUF original permanece em Downloads (`Qwen3-0.6B-Q4_K_M.gguf`); será preciso importá-lo uma vez no novo pacote.
-- **Pendente:** aguardar o CI, instalar o APK `.preview172`, importar o GGUF e validar a resposta falada com o microfone do Moto G06.
+- O GitHub Actions [run 48693482028](https://github.com/wfuzatto/ia_robot/actions/runs/48693482028) passou em `:app:testDebugUnitTest`, Release e todas as variantes Preview. Artefato `ia-robot-preview-0.1.72`, ID `16477822825`; SHA-256 do ZIP `2c8fff8b4cfc439522bb2f4d71b0942b5591816ec9702bcb485039c6c72f9505`. O APK extraído tem SHA-256 `506bff37e5dac50acce5e44fe828e89e14f74143b15d05c178d132f5e520297c`.
+- A tentativa de atualizar `.preview171` foi recusada por assinatura incompatível. Preservei esse pacote e seus dados; instalei `br.com.iarobot.preview172` (versionCode 73) ao lado dele, com permissões de microfone e notificações concedidas.
+- Reimportado do Downloads o `Qwen_Qwen3-0.6B-Q4_K_M.gguf`: 461 MB. O app carregou automaticamente, mostrou **Escutando** e concluiu o benchmark: 38 tokens, TTFT 3.177 ms, total 6.121 ms, 12,57 tokens/s. PSS observado: 959.783 KiB; RAM disponível: 1.442 MB.
+- O painel **Dados** confirmou Vosk pronto, captura ativa, microfone não silenciado e gravação reconhecida pelo Android; ganho digital máximo recente 8×. A entrada bruta ficou em 0,06% com pico de 0,08%; não houve hipótese parcial/final porque não foi feita fala humana. Após o botão **Falar**, o prazo de 15 s expirou e a interface voltou a **Escutando**.
+- **Pendente:** falar perto do Moto “Ei, Nilo, me faz rir” e confirmar transcrição, sinal curto de chamada e resposta audível. O teste acústico humano continua necessário.
